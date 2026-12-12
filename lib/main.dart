@@ -284,7 +284,7 @@ Future<void> deleteProduct(int id) async {
 
   String dateKey([DateTime? date]) {
     final d = date ?? DateTime.now();
-    return '\${d.year.toString().padLeft(4, '0')}-\${d.month.toString().padLeft(2, '0')}-\${d.day.toString().padLeft(2, '0')}';
+    return '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
   }
 
   Future<Map<String, Object?>?> todayCashSession() async {
@@ -1874,7 +1874,7 @@ class _PosHomeState extends State<PosHome> {
                                 onSelected: (value) async {
                                   if (value != 'cancel') return;
                                   final reasonController = TextEditingController();
-                                  var refundCash = sale['payment_method'] == 'CASH';
+                                  var refundCash = false;
                                   final result = await showDialog<Map<String, Object?>>(
                                     context: context,
                                     builder: (dialogContext) => StatefulBuilder(
