@@ -797,7 +797,6 @@ class _PosHomeState extends State<PosHome> {
         paid,
         paymentMethod: method,
       );
-
       final change = paid - transactionTotal;
 
       setState(() => cart.clear());
@@ -1597,7 +1596,6 @@ class _PosHomeState extends State<PosHome> {
     qtyController.dispose();
     noteController.dispose();
   }
-
   Future<void> showReduceStock(
     Map<String, Object?> product,
   ) async {
@@ -1900,34 +1898,36 @@ class _PosHomeState extends State<PosHome> {
 
 
   Future<void> showCashMovement(String type) async {
-    final amountController = TextEditingController();
-    final noteController = TextEditingController();
     final isIncoming = type == 'IN';
     final categories = isIncoming
         ? ['Modal Awal', 'Penambahan Modal', 'Setoran', 'Lainnya']
         : ['Belanja Bahan', 'Operasional', 'Pribadi', 'Lainnya'];
     String selectedCategory = categories.first;
+    String amountText = '';
+    String noteText = '';
 
-    final result = await showDialog<bool>(
+    final result = await showDialog<Map<String, Object?>>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
+        builder: (dialogContext, setDialogState) => AlertDialog(
           title: Text(isIncoming ? 'Catat Cash In' : 'Catat Cash Out'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
-                  controller: amountController,
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
                     labelText: 'Nominal',
                     prefixText: 'Rp ',
                   ),
+                  onChanged: (value) {
+                    amountText = value;
+                  },
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  value: selectedCategory,
+                  initialValue: selectedCategory,
                   decoration: const InputDecoration(labelText: 'Kategori'),
                   items: categories
                       .map((item) => DropdownMenuItem(
@@ -1943,19 +1943,21 @@ class _PosHomeState extends State<PosHome> {
                 ),
                 const SizedBox(height: 12),
                 TextField(
-                  controller: noteController,
                   maxLines: 2,
                   decoration: const InputDecoration(
                     labelText: 'Keterangan (opsional)',
                     hintText: 'Contoh: beli bahan baku',
                   ),
+                  onChanged: (value) {
+                    noteText = value;
+                  },
                 ),
               ],
             ),
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
+              onPressed: () => Navigator.pop(dialogContext),
               child: const Text('Batal'),
             ),
             FilledButton(
@@ -1963,14 +1965,18 @@ class _PosHomeState extends State<PosHome> {
                   ? null
                   : FilledButton.styleFrom(backgroundColor: Colors.red),
               onPressed: () {
-                final amount = int.tryParse(amountController.text);
+                final amount = int.tryParse(amountText);
                 if (amount == null || amount <= 0) {
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
                     const SnackBar(content: Text('Masukkan nominal yang valid')),
                   );
                   return;
                 }
-                Navigator.pop(dialogContext, true);
+                Navigator.pop(dialogContext, {
+                  'amount': amount,
+                  'category': selectedCategory,
+                  'note': noteText,
+                });
               },
               child: const Text('Simpan'),
             ),
@@ -1979,35 +1985,32 @@ class _PosHomeState extends State<PosHome> {
       ),
     );
 
-    if (result == true) {
-      try {
-        await widget.db.addCashMovement(
-          type: type,
-          amount: int.parse(amountController.text),
-          category: selectedCategory,
-          note: noteController.text,
-        );
-        await refresh();
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(isIncoming
-                ? 'Cash In berhasil dicatat'
-                : 'Cash Out berhasil dicatat'),
-          ),
-        );
-      } catch (e) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString().replaceFirst('Exception: ', '')),
-          ),
-        );
-      }
-    }
+    if (result == null || !mounted) return;
 
-    amountController.dispose();
-    noteController.dispose();
+    try {
+      await widget.db.addCashMovement(
+        type: type,
+        amount: result['amount'] as int,
+        category: result['category'] as String,
+        note: result['note'] as String,
+      );
+      await refresh();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(isIncoming
+              ? 'Cash In berhasil dicatat'
+              : 'Cash Out berhasil dicatat'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    }
   }
 
   Widget cashManagement() => RefreshIndicator(
