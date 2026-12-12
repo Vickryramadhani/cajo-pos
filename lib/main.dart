@@ -105,6 +105,24 @@ class CajoDatabase {
           )
         ''');
 
+        await db.execute('''
+          CREATE TABLE cash_sessions(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_date TEXT NOT NULL UNIQUE,
+            opening_cash INTEGER NOT NULL,
+            opened_at TEXT NOT NULL,
+            closing_cash INTEGER,
+            expected_cash INTEGER,
+            variance INTEGER,
+            cash_sales INTEGER NOT NULL DEFAULT 0,
+            qris_sales INTEGER NOT NULL DEFAULT 0,
+            cash_in INTEGER NOT NULL DEFAULT 0,
+            cash_out INTEGER NOT NULL DEFAULT 0,
+            closed_at TEXT,
+            note TEXT
+          )
+        ''');
+
         final batch = db.batch();
 
         final initial = [
@@ -262,6 +280,71 @@ Future<void> deleteProduct(int id) async {
 
   Future<List<Map<String, Object?>>> sales() {
     return db.query('sales', orderBy: 'id DESC', limit: 100);
+  }
+
+  String dateKey([DateTime? date]) {
+    final d = date ?? DateTime.now();
+    return '\${d.year.toString().padLeft(4, '0')}-\${d.month.toString().padLeft(2, '0')}-\${d.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<Map<String, Object?>?> todayCashSession() async {
+    final rows = await db.query('cash_sessions', where: 'session_date = ?', whereArgs: [dateKey()], limit: 1);
+    return rows.isEmpty ? null : rows.first;
+  }
+
+  Future<void> openCashSession(int openingCash) async {
+    if (openingCash < 0) throw Exception('Modal awal tidak valid');
+    final now = DateTime.now();
+    await db.insert('cash_sessions', {
+      'session_date': dateKey(now),
+      'opening_cash': openingCash,
+      'opened_at': now.toIso8601String(),
+    });
+  }
+
+  Future<Map<String, int>> todayCashSummary() async {
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month, now.day).toIso8601String();
+    final end = DateTime(now.year, now.month, now.day + 1).toIso8601String();
+    final salesRows = await db.rawQuery('''
+      SELECT
+        COALESCE(SUM(CASE WHEN payment_method = 'CASH' THEN total ELSE 0 END), 0) AS cash,
+        COALESCE(SUM(CASE WHEN payment_method = 'QRIS' THEN total ELSE 0 END), 0) AS qris
+      FROM sales WHERE created_at >= ? AND created_at < ?
+    ''', [start, end]);
+    final movementRows = await db.rawQuery('''
+      SELECT
+        COALESCE(SUM(CASE WHEN movement_type = 'IN' THEN amount ELSE 0 END), 0) AS cash_in,
+        COALESCE(SUM(CASE WHEN movement_type = 'OUT' THEN amount ELSE 0 END), 0) AS cash_out
+      FROM cash_movements WHERE created_at >= ? AND created_at < ?
+    ''', [start, end]);
+    return {
+      'cash': (salesRows.first['cash'] as int?) ?? 0,
+      'qris': (salesRows.first['qris'] as int?) ?? 0,
+      'cash_in': (movementRows.first['cash_in'] as int?) ?? 0,
+      'cash_out': (movementRows.first['cash_out'] as int?) ?? 0,
+    };
+  }
+
+  Future<void> closeCashSession(int actualCash, String note) async {
+    final session = await todayCashSession();
+    if (session == null) throw Exception('Kas hari ini belum dibuka');
+    if (session['closed_at'] != null) throw Exception('Kas hari ini sudah ditutup');
+    final summary = await todayCashSummary();
+    final expected = (session['opening_cash'] as int) +
+        summary['cash']! + summary['cash_in']! - summary['cash_out']!;
+    final now = DateTime.now().toIso8601String();
+    await db.update('cash_sessions', {
+      'closing_cash': actualCash,
+      'expected_cash': expected,
+      'variance': actualCash - expected,
+      'cash_sales': summary['cash'],
+      'qris_sales': summary['qris'],
+      'cash_in': summary['cash_in'],
+      'cash_out': summary['cash_out'],
+      'closed_at': now,
+      'note': note.trim(),
+    }, where: 'id = ?', whereArgs: [session['id']]);
   }
 
   Future<void> cancelSale(int saleId, String reason, {required bool refundCash}) async {
