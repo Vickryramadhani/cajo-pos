@@ -41,7 +41,7 @@ class CajoDatabase {
 
     final db = await openDatabase(
       path,
-      version: 4,
+      version: 5,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE products(
@@ -62,7 +62,10 @@ class CajoDatabase {
             total INTEGER NOT NULL,
             paid INTEGER NOT NULL,
             change_amount INTEGER NOT NULL,
-            payment_method TEXT NOT NULL DEFAULT 'CASH'
+            payment_method TEXT NOT NULL DEFAULT 'CASH',
+            status TEXT NOT NULL DEFAULT 'ACTIVE',
+            cancelled_at TEXT,
+            cancel_reason TEXT
           )
         ''');
 
@@ -141,6 +144,28 @@ class CajoDatabase {
               category TEXT NOT NULL,
               note TEXT,
               created_at TEXT NOT NULL
+            )
+          ''');
+        }
+        if (oldVersion < 5) {
+          await db.execute("ALTER TABLE sales ADD COLUMN status TEXT NOT NULL DEFAULT 'ACTIVE'");
+          await db.execute('ALTER TABLE sales ADD COLUMN cancelled_at TEXT');
+          await db.execute('ALTER TABLE sales ADD COLUMN cancel_reason TEXT');
+          await db.execute('''
+            CREATE TABLE cash_sessions(
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              session_date TEXT NOT NULL UNIQUE,
+              opening_cash INTEGER NOT NULL,
+              opened_at TEXT NOT NULL,
+              closing_cash INTEGER,
+              expected_cash INTEGER,
+              variance INTEGER,
+              cash_sales INTEGER NOT NULL DEFAULT 0,
+              qris_sales INTEGER NOT NULL DEFAULT 0,
+              cash_in INTEGER NOT NULL DEFAULT 0,
+              cash_out INTEGER NOT NULL DEFAULT 0,
+              closed_at TEXT,
+              note TEXT
             )
           ''');
         }
@@ -237,6 +262,50 @@ Future<void> deleteProduct(int id) async {
 
   Future<List<Map<String, Object?>>> sales() {
     return db.query('sales', orderBy: 'id DESC', limit: 100);
+  }
+
+  Future<void> cancelSale(int saleId, String reason, {required bool refundCash}) async {
+    if (reason.trim().isEmpty) throw Exception('Alasan pembatalan wajib diisi');
+    await db.transaction((txn) async {
+      final saleRows = await txn.query('sales', where: 'id = ?', whereArgs: [saleId]);
+      if (saleRows.isEmpty) throw Exception('Transaksi tidak ditemukan');
+      final sale = saleRows.first;
+      if (sale['status'] == 'CANCELLED') throw Exception('Transaksi sudah dibatalkan');
+      final items = await txn.query('sale_items', where: 'sale_id = ?', whereArgs: [saleId]);
+      if (items.isEmpty) throw Exception('Detail transaksi tidak ditemukan');
+      final now = DateTime.now().toIso8601String();
+      for (final item in items) {
+        final productId = item['product_id'] as int;
+        final qty = item['qty'] as int;
+        final productRows = await txn.query('products', where: 'id = ?', whereArgs: [productId]);
+        if (productRows.isNotEmpty) {
+          await txn.rawUpdate('UPDATE products SET stock = stock + ? WHERE id = ?', [qty, productId]);
+        }
+        await txn.insert('stock_movements', {
+          'product_id': productId,
+          'product_name': item['name'],
+          'movement_type': 'IN',
+          'qty': qty,
+          'note': 'Pembatalan transaksi #$saleId',
+          'created_at': now,
+          'sale_id': saleId,
+        });
+      }
+      await txn.update('sales', {
+        'status': 'CANCELLED',
+        'cancelled_at': now,
+        'cancel_reason': reason.trim(),
+      }, where: 'id = ?', whereArgs: [saleId]);
+      if (refundCash && sale['payment_method'] == 'CASH') {
+        await txn.insert('cash_movements', {
+          'movement_type': 'OUT',
+          'amount': sale['total'],
+          'category': 'Refund Pembatalan',
+          'note': 'Refund transaksi #$saleId',
+          'created_at': now,
+        });
+      }
+    });
   }
 
   Future<List<Map<String, Object?>>> stockMovements() {
@@ -453,7 +522,7 @@ Future<void> deleteProduct(int id) async {
   ) {
     return db.query(
       'sales',
-      where: 'created_at >= ? AND created_at < ?',
+      where: "created_at >= ? AND created_at < ? AND status = 'ACTIVE'",
       whereArgs: [start.toIso8601String(), end.toIso8601String()],
       orderBy: 'created_at DESC',
     );
@@ -471,6 +540,7 @@ Future<void> deleteProduct(int id) async {
       FROM sale_items
       INNER JOIN sales ON sales.id = sale_items.sale_id
       WHERE sales.created_at >= ? AND sales.created_at < ?
+        AND sales.status = 'ACTIVE'
       GROUP BY sale_items.product_id, sale_items.name
       ORDER BY qty DESC, revenue DESC
       ''',
@@ -486,7 +556,7 @@ Future<void> deleteProduct(int id) async {
       '''
       SELECT payment_method, COUNT(*) AS transactions, SUM(total) AS revenue
       FROM sales
-      WHERE created_at >= ? AND created_at < ?
+      WHERE created_at >= ? AND created_at < ? AND status = 'ACTIVE'
       GROUP BY payment_method
       ''',
       [start.toIso8601String(), end.toIso8601String()],
@@ -503,7 +573,7 @@ Future<void> deleteProduct(int id) async {
              SUM(total) AS revenue,
              COUNT(*) AS transactions
       FROM sales
-      WHERE created_at >= ? AND created_at < ?
+      WHERE created_at >= ? AND created_at < ? AND status = 'ACTIVE'
       GROUP BY substr(created_at, 1, 10)
       ORDER BY day ASC
       ''',
@@ -1715,9 +1785,48 @@ class _PosHomeState extends State<PosHome> {
                         subtitle: Text(date == null
                             ? ''
                             : DateFormat('dd/MM/yyyy HH:mm').format(date)),
-                        trailing: Text(money.format(sale['total'] as int),
-                            style:
-                                const TextStyle(fontWeight: FontWeight.bold))));
+                        trailing: sale['status'] == 'CANCELLED'
+                            ? const Chip(label: Text('Dibatalkan'))
+                            : PopupMenuButton<String>(
+                                onSelected: (value) async {
+                                  if (value != 'cancel') return;
+                                  final reasonController = TextEditingController();
+                                  var refundCash = sale['payment_method'] == 'CASH';
+                                  final result = await showDialog<Map<String, Object?>>(
+                                    context: context,
+                                    builder: (dialogContext) => StatefulBuilder(
+                                      builder: (dialogContext, setDialogState) => AlertDialog(
+                                        title: Text('Batalkan transaksi #${sale['id']}?'),
+                                        content: Column(mainAxisSize: MainAxisSize.min, children: [
+                                          const Text('Stok akan dikembalikan otomatis.'),
+                                          TextField(controller: reasonController, decoration: const InputDecoration(labelText: 'Alasan pembatalan')),
+                                          if (sale['payment_method'] == 'CASH')
+                                            CheckboxListTile(
+                                              contentPadding: EdgeInsets.zero,
+                                              value: refundCash,
+                                              title: const Text('Uang tunai benar-benar dikembalikan'),
+                                              onChanged: (v) => setDialogState(() => refundCash = v ?? false),
+                                            ),
+                                        ]),
+                                        actions: [
+                                          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Batal')),
+                                          FilledButton(onPressed: () => Navigator.pop(dialogContext, {'reason': reasonController.text, 'refund': refundCash}), child: const Text('Batalkan transaksi')),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                  reasonController.dispose();
+                                  if (result == null || !mounted) return;
+                                  try {
+                                    await widget.db.cancelSale(sale['id'] as int, result['reason'] as String, refundCash: result['refund'] as bool);
+                                    await refresh();
+                                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Transaksi dibatalkan dan stok dikembalikan.')));
+                                  } catch (e) {
+                                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+                                  }
+                                },
+                                itemBuilder: (context) => const [PopupMenuItem(value: 'cancel', child: Text('Batalkan transaksi'))],
+                              )));
               },
             ));
 
