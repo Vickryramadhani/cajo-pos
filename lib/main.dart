@@ -41,7 +41,7 @@ class CajoDatabase {
 
     final db = await openDatabase(
       path,
-      version: 3,
+      version: 4,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE products(
@@ -50,7 +50,8 @@ class CajoDatabase {
             category TEXT NOT NULL,
             unit TEXT NOT NULL,
             price INTEGER NOT NULL,
-            stock INTEGER NOT NULL
+            stock INTEGER NOT NULL,
+            is_active INTEGER NOT NULL DEFAULT 1
           )
         ''');
 
@@ -90,6 +91,17 @@ class CajoDatabase {
           )
         ''');
 
+        await db.execute('''
+          CREATE TABLE cash_movements(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            movement_type TEXT NOT NULL,
+            amount INTEGER NOT NULL,
+            category TEXT NOT NULL,
+            note TEXT,
+            created_at TEXT NOT NULL
+          )
+        ''');
+
         final batch = db.batch();
 
         final initial = [
@@ -114,10 +126,22 @@ class CajoDatabase {
         await batch.commit(noResult: true);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
-                if (oldVersion < 3) {
+        if (oldVersion < 3) {
           await db.execute('''
             ALTER TABLE products
             ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1
+          ''');
+        }
+        if (oldVersion < 4) {
+          await db.execute('''
+            CREATE TABLE cash_movements(
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              movement_type TEXT NOT NULL,
+              amount INTEGER NOT NULL,
+              category TEXT NOT NULL,
+              note TEXT,
+              created_at TEXT NOT NULL
+            )
           ''');
         }
       },
@@ -221,6 +245,55 @@ Future<void> deleteProduct(int id) async {
       orderBy: 'id DESC',
       limit: 100,
     );
+  }
+
+  Future<List<Map<String, Object?>>> cashMovements() {
+    return db.query('cash_movements', orderBy: 'id DESC', limit: 200);
+  }
+
+  Future<int> cashSalesTotal() async {
+    final rows = await db.rawQuery(
+      "SELECT COALESCE(SUM(total), 0) AS total FROM sales WHERE payment_method = 'CASH'",
+    );
+    return (rows.first['total'] as int?) ?? 0;
+  }
+
+  Future<void> addCashMovement({
+    required String type,
+    required int amount,
+    required String category,
+    required String note,
+  }) async {
+    if ((type != 'IN' && type != 'OUT') || amount <= 0 || category.trim().isEmpty) {
+      throw Exception('Data kas tidak valid');
+    }
+
+    await db.transaction((txn) async {
+      if (type == 'OUT') {
+        final salesRows = await txn.rawQuery(
+          "SELECT COALESCE(SUM(total), 0) AS total FROM sales WHERE payment_method = 'CASH'",
+        );
+        final movementRows = await txn.rawQuery('''
+          SELECT COALESCE(SUM(
+            CASE WHEN movement_type = 'IN' THEN amount ELSE -amount END
+          ), 0) AS balance
+          FROM cash_movements
+        ''');
+        final balance = ((salesRows.first['total'] as int?) ?? 0) +
+            ((movementRows.first['balance'] as int?) ?? 0);
+        if (amount > balance) {
+          throw Exception('Saldo kas tidak mencukupi');
+        }
+      }
+
+      await txn.insert('cash_movements', {
+        'movement_type': type,
+        'amount': amount,
+        'category': category.trim(),
+        'note': note.trim(),
+        'created_at': DateTime.now().toIso8601String(),
+      });
+    });
   }
 
   // MENAMBAHKAN STOK
@@ -464,6 +537,8 @@ class _PosHomeState extends State<PosHome> {
   List<Map<String, Object?>> products = [];
   List<Map<String, Object?>> sales = [];
   List<Map<String, Object?>> stockMovements = [];
+  List<Map<String, Object?>> cashMovementRows = [];
+  int cashSalesAmount = 0;
   final List<CartLine> cart = [];
   String category = 'Semua';
   String search = '';
@@ -485,12 +560,16 @@ class _PosHomeState extends State<PosHome> {
     final p = await widget.db.products();
     final s = await widget.db.sales();
     final m = await widget.db.stockMovements();
+    final cm = await widget.db.cashMovements();
+    final cashSales = await widget.db.cashSalesTotal();
 
     if (mounted) {
       setState(() {
         products = p;
         sales = s;
         stockMovements = m;
+        cashMovementRows = cm;
+        cashSalesAmount = cashSales;
       });
       if (tab == 3) {
         await refreshReport();
@@ -531,6 +610,16 @@ class _PosHomeState extends State<PosHome> {
   }
 
   int get total => cart.fold(0, (sum, item) => sum + item.subtotal);
+
+  int get cashInTotal => cashMovementRows
+      .where((item) => item['movement_type'] == 'IN')
+      .fold(0, (sum, item) => sum + (item['amount'] as int));
+
+  int get cashOutTotal => cashMovementRows
+      .where((item) => item['movement_type'] == 'OUT')
+      .fold(0, (sum, item) => sum + (item['amount'] as int));
+
+  int get cashBalance => cashSalesAmount + cashInTotal - cashOutTotal;
 
   void addProduct(Map<String, Object?> product) {
     final id = product['id'] as int;
@@ -816,14 +905,16 @@ class _PosHomeState extends State<PosHome> {
                         ? reportDashboard()
                         : tab == 4
                             ? stockHistory()
-                            : menuManagement(),
+                            : tab == 5
+                                ? menuManagement()
+                                : cashManagement(),
         bottomNavigationBar: NavigationBar(
           selectedIndex: tab,
           onDestinationSelected: (v) {
             setState(() => tab = v);
 
             if (v == 3) refreshReport();
-            if (v == 5) refresh();
+            if (v == 5 || v == 6) refresh();
           },
           destinations: const [
             NavigationDestination(
@@ -849,6 +940,10 @@ class _PosHomeState extends State<PosHome> {
             NavigationDestination(
               icon: Icon(Icons.restaurant_menu),
               label: 'Menu',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.account_balance_wallet),
+              label: 'Kas',
             ),
           ],
         ),
@@ -1802,6 +1897,280 @@ class _PosHomeState extends State<PosHome> {
       await refresh();
     }
   }
+
+
+  Future<void> showCashMovement(String type) async {
+    final amountController = TextEditingController();
+    final noteController = TextEditingController();
+    final isIncoming = type == 'IN';
+    final categories = isIncoming
+        ? ['Modal Awal', 'Penambahan Modal', 'Setoran', 'Lainnya']
+        : ['Belanja Bahan', 'Operasional', 'Pribadi', 'Lainnya'];
+    String selectedCategory = categories.first;
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(isIncoming ? 'Catat Cash In' : 'Catat Cash Out'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: amountController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Nominal',
+                    prefixText: 'Rp ',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  value: selectedCategory,
+                  decoration: const InputDecoration(labelText: 'Kategori'),
+                  items: categories
+                      .map((item) => DropdownMenuItem(
+                            value: item,
+                            child: Text(item),
+                          ))
+                      .toList(),
+                  onChanged: (value) {
+                    if (value != null) {
+                      setDialogState(() => selectedCategory = value);
+                    }
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: noteController,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Keterangan (opsional)',
+                    hintText: 'Contoh: beli bahan baku',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              style: isIncoming
+                  ? null
+                  : FilledButton.styleFrom(backgroundColor: Colors.red),
+              onPressed: () {
+                final amount = int.tryParse(amountController.text);
+                if (amount == null || amount <= 0) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Masukkan nominal yang valid')),
+                  );
+                  return;
+                }
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (result == true) {
+      try {
+        await widget.db.addCashMovement(
+          type: type,
+          amount: int.parse(amountController.text),
+          category: selectedCategory,
+          note: noteController.text,
+        );
+        await refresh();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(isIncoming
+                ? 'Cash In berhasil dicatat'
+                : 'Cash Out berhasil dicatat'),
+          ),
+        );
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+          ),
+        );
+      }
+    }
+
+    amountController.dispose();
+    noteController.dispose();
+  }
+
+  Widget cashManagement() => RefreshIndicator(
+        onRefresh: refresh,
+        child: ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            const Text(
+              'Manajemen Kas',
+              style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Pantau uang tunai masuk dan keluar. Pembayaran QRIS tidak dihitung.',
+              style: TextStyle(color: Colors.black54),
+            ),
+            const SizedBox(height: 14),
+            Card(
+              elevation: 0,
+              color: green,
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Saldo Kas Saat Ini',
+                        style: TextStyle(color: Colors.white)),
+                    const SizedBox(height: 6),
+                    Text(
+                      money.format(cashBalance),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 27,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Penjualan tunai: ${money.format(cashSalesAmount)}',
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: Card(
+                    elevation: 0,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Cash In',
+                              style: TextStyle(color: Colors.green)),
+                          const SizedBox(height: 4),
+                          Text(money.format(cashInTotal),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Card(
+                    elevation: 0,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Cash Out',
+                              style: TextStyle(color: Colors.red)),
+                          const SizedBox(height: 4),
+                          Text(money.format(cashOutTotal),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () => showCashMovement('IN'),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Cash In'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: Colors.red.shade600),
+                    onPressed: () => showCashMovement('OUT'),
+                    icon: const Icon(Icons.remove),
+                    label: const Text('Cash Out'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            const Text(
+              'Riwayat Pergerakan Kas',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            if (cashMovementRows.isEmpty)
+              const Card(
+                elevation: 0,
+                child: Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text(
+                    'Belum ada Cash In atau Cash Out. Modal awal bisa dicatat melalui Cash In dengan kategori Modal Awal.',
+                  ),
+                ),
+              )
+            else
+              ...cashMovementRows.map((item) {
+                final incoming = item['movement_type'] == 'IN';
+                final date = DateTime.tryParse(item['created_at'] as String);
+                return Card(
+                  elevation: 0,
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: incoming
+                          ? Colors.green.shade100
+                          : Colors.red.shade100,
+                      child: Icon(
+                        incoming ? Icons.south_west : Icons.north_east,
+                        color: incoming ? Colors.green : Colors.red,
+                      ),
+                    ),
+                    title: Text(
+                      '${incoming ? 'Cash In' : 'Cash Out'} • ${item['category']}',
+                    ),
+                    subtitle: Text(
+                      '${date == null ? '-' : DateFormat('dd/MM/yyyy HH:mm').format(date)}'
+                      '${(item['note'] as String? ?? '').isEmpty ? '' : '\n${item['note']}'}',
+                    ),
+                    isThreeLine: (item['note'] as String? ?? '').isNotEmpty,
+                    trailing: Text(
+                      '${incoming ? '+' : '-'}${money.format(item['amount'] as int)}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: incoming ? Colors.green : Colors.red,
+                      ),
+                    ),
+                  ),
+                );
+              }),
+          ],
+        ),
+      );
 
   Widget menuManagement() => RefreshIndicator(
         onRefresh: refresh,
