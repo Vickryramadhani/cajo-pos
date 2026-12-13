@@ -1975,7 +1975,7 @@ class _PosHomeState extends State<PosHome> {
                         title: Text('Transaksi #${sale['id']}'),
                         subtitle: Text(
                           '${date == null ? '' : DateFormat('dd/MM/yyyy HH:mm').format(date)}'
-                          '${sale['status'] == 'CANCELLED' ? '\\nAlasan: ${sale['cancel_reason'] ?? '-'}' : ''}',
+                          '${sale['status'] == 'CANCELLED' ? '\nAlasan: ${sale['cancel_reason'] ?? '-'}' : ''}',
                         ),
                         trailing: sale['status'] == 'CANCELLED'
                             ? const Chip(label: Text('Dibatalkan'))
