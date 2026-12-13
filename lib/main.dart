@@ -2,10 +2,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
-import 'dart:convert';
-import 'dart:typed_data';
-
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
@@ -1977,9 +1973,10 @@ class _PosHomeState extends State<PosHome> {
                             backgroundColor: Color(0xFFE6F3E3),
                             child: Icon(Icons.receipt, color: green)),
                         title: Text('Transaksi #${sale['id']}'),
-                        subtitle: Text(date == null
-                            ? ''
-                            : DateFormat('dd/MM/yyyy HH:mm').format(date)),
+                        subtitle: Text(
+                          '${date == null ? '' : DateFormat('dd/MM/yyyy HH:mm').format(date)}'
+                          '${sale['status'] == 'CANCELLED' ? '\\nAlasan: ${sale['cancel_reason'] ?? '-'}' : ''}',
+                        ),
                         trailing: sale['status'] == 'CANCELLED'
                             ? const Chip(label: Text('Dibatalkan'))
                             : PopupMenuButton<String>(
