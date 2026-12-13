@@ -6,6 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
 import 'package:intl/intl.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:pdf/pdf.dart';
+import 'package:excel/excel.dart' as xls;
 
 const green = Color(0xFF58AD4B);
 final money =
@@ -760,6 +763,10 @@ Future<void> deleteProduct(int id) async {
   }
 
   // DATA LAPORAN PENJUALAN BERDASARKAN PERIODE
+  Future<List<Map<String, Object?>>> saleDetails(int saleId) => db.query('sale_items', where: 'sale_id = ?', whereArgs: [saleId], orderBy: 'id ASC');
+
+  Future<List<Map<String, Object?>>> reportAllSales(DateTime start, DateTime end) => db.query('sales', where: 'created_at >= ? AND created_at < ?', whereArgs: [start.toIso8601String(), end.toIso8601String()], orderBy: 'created_at DESC');
+
   Future<List<Map<String, Object?>>> reportSales(
     DateTime start,
     DateTime end,
@@ -865,6 +872,8 @@ class _PosHomeState extends State<PosHome> {
   List<Map<String, Object?>> reportPaymentData = [];
   List<Map<String, Object?>> reportDailyData = [];
   bool reportLoading = false;
+  DateTime? customReportStart;
+  DateTime? customReportEnd;
 
   @override
   void initState() {
@@ -903,9 +912,8 @@ class _PosHomeState extends State<PosHome> {
     setState(() => reportLoading = true);
 
     final now = DateTime.now();
-    final start = DateTime(now.year, now.month, now.day)
-        .subtract(Duration(days: reportDays - 1));
-    final end = DateTime(now.year, now.month, now.day + 1);
+    final start = customReportStart ?? DateTime(now.year, now.month, now.day).subtract(Duration(days: reportDays - 1));
+    final end = customReportEnd == null ? DateTime(now.year, now.month, now.day + 1) : DateTime(customReportEnd!.year, customReportEnd!.month, customReportEnd!.day + 1);
 
     try {
       final results = await Future.wait([
@@ -1412,6 +1420,172 @@ class _PosHomeState extends State<PosHome> {
     });
   }
 
+
+  Future<DateTimeRange?> chooseReportRange() async {
+    final now = DateTime.now();
+    final initial = customReportStart != null && customReportEnd != null
+        ? DateTimeRange(start: customReportStart!, end: customReportEnd!)
+        : DateTimeRange(start: DateTime(now.year, now.month, now.day).subtract(const Duration(days: 6)), end: DateTime(now.year, now.month, now.day));
+    return showDateRangePicker(context: context, firstDate: DateTime(2020), lastDate: DateTime(now.year + 2), initialDateRange: initial, helpText: 'Pilih periode laporan', saveText: 'Terapkan');
+  }
+
+  Future<void> exportReportPdf() async {
+    try {
+      final now = DateTime.now();
+      final start = customReportStart ?? DateTime(now.year, now.month, now.day).subtract(Duration(days: reportDays - 1));
+      final end = customReportEnd ?? DateTime(now.year, now.month, now.day);
+      final all = await widget.db.reportAllSales(start, DateTime(end.year, end.month, end.day + 1));
+      final active = all.where((e) => e['status'] != 'CANCELLED').toList();
+      final omzet = active.fold<int>(0, (sum, e) => sum + (e['total'] as int));
+      final cash = active.where((e) => e['payment_method'] == 'CASH').fold<int>(0, (sum, e) => sum + (e['total'] as int));
+      final qris = active.where((e) => e['payment_method'] == 'QRIS').fold<int>(0, (sum, e) => sum + (e['total'] as int));
+      final data = <List<String>>[
+        ['ID', 'Tanggal', 'Metode', 'Status', 'Total'],
+        ...all.map((e) {
+          final dt = DateTime.tryParse(e['created_at'] as String);
+          return ['#${e['id']}', dt == null ? '-' : DateFormat('dd/MM/yyyy HH:mm').format(dt), e['payment_method'] as String, e['status'] == 'CANCELLED' ? 'DIBATALKAN' : 'BERHASIL', money.format(e['total'] as int)];
+        }),
+      ];
+      final doc = pw.Document();
+      doc.addPage(pw.MultiPage(build: (ctx) => [
+        pw.Text('CAJO POS - LAPORAN PENJUALAN', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
+        pw.Text('${DateFormat('dd/MM/yyyy').format(start)} - ${DateFormat('dd/MM/yyyy').format(end)}'),
+        pw.SizedBox(height: 12),
+        pw.Table.fromTextArray(data: [
+          ['Omzet', 'Transaksi berhasil', 'Dibatalkan', 'Cash', 'QRIS'],
+          [money.format(omzet), '${active.length}', '${all.length-active.length}', money.format(cash), money.format(qris)]
+        ]),
+        pw.SizedBox(height: 16),
+        pw.Table.fromTextArray(data: data, headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold), cellStyle: const pw.TextStyle(fontSize: 8)),
+      ]));
+      final bytes = await doc.save();
+      final stamp = DateFormat('yyyyMMdd_HHmm').format(now);
+      final path = await FilePicker.platform.saveFile(dialogTitle: 'Simpan Laporan PDF', fileName: 'cajo_laporan_$stamp.pdf', type: FileType.custom, allowedExtensions: ['pdf'], bytes: Uint8List.fromList(bytes));
+      if (path != null && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Laporan PDF berhasil disimpan.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ekspor PDF gagal: $e')));
+    }
+  }
+
+  Future<void> exportReportExcel() async {
+    try {
+      final now = DateTime.now();
+      final start = customReportStart ?? DateTime(now.year, now.month, now.day).subtract(Duration(days: reportDays - 1));
+      final end = customReportEnd ?? DateTime(now.year, now.month, now.day);
+      final all = await widget.db.reportAllSales(start, DateTime(end.year, end.month, end.day + 1));
+      final active = all.where((e) => e['status'] != 'CANCELLED').toList();
+      final book = xls.Excel.createExcel();
+      final summary = book['Ringkasan'];
+      summary.appendRow([xls.TextCellValue('CAJO POS - LAPORAN PENJUALAN')]);
+      summary.appendRow([xls.TextCellValue('Periode'), xls.TextCellValue(DateFormat('dd/MM/yyyy').format(start)), xls.TextCellValue('s.d.'), xls.TextCellValue(DateFormat('dd/MM/yyyy').format(end))]);
+      summary.appendRow([xls.TextCellValue('Omzet berhasil'), xls.IntCellValue(active.fold<int>(0, (sum, e) => sum + (e['total'] as int)))]);
+      summary.appendRow([xls.TextCellValue('Transaksi berhasil'), xls.IntCellValue(active.length)]);
+      summary.appendRow([xls.TextCellValue('Transaksi dibatalkan'), xls.IntCellValue(all.length - active.length)]);
+      summary.appendRow([xls.TextCellValue('Omzet Cash'), xls.IntCellValue(active.where((e) => e['payment_method'] == 'CASH').fold<int>(0, (sum, e) => sum + (e['total'] as int)))]);
+      summary.appendRow([xls.TextCellValue('Omzet QRIS'), xls.IntCellValue(active.where((e) => e['payment_method'] == 'QRIS').fold<int>(0, (sum, e) => sum + (e['total'] as int)))]);
+      final tx = book['Transaksi'];
+      tx.appendRow([xls.TextCellValue('ID'), xls.TextCellValue('Tanggal'), xls.TextCellValue('Metode'), xls.TextCellValue('Status'), xls.TextCellValue('Total'), xls.TextCellValue('Dibayar'), xls.TextCellValue('Kembalian'), xls.TextCellValue('Alasan pembatalan')]);
+      final detailSheet = book['Rincian Produk'];
+      detailSheet.appendRow([xls.TextCellValue('ID Transaksi'), xls.TextCellValue('Produk'), xls.TextCellValue('Jumlah'), xls.TextCellValue('Harga Satuan'), xls.TextCellValue('Subtotal'), xls.TextCellValue('Status')]);
+      for (final sale in all) {
+        final dt = DateTime.tryParse(sale['created_at'] as String);
+        tx.appendRow([
+          xls.IntCellValue(sale['id'] as int),
+          xls.TextCellValue(dt == null ? '-' : DateFormat('yyyy-MM-dd HH:mm:ss').format(dt)),
+          xls.TextCellValue(sale['payment_method'] as String? ?? '-'),
+          xls.TextCellValue(sale['status'] == 'CANCELLED' ? 'DIBATALKAN' : 'BERHASIL'),
+          xls.IntCellValue(sale['total'] as int),
+          xls.IntCellValue(sale['paid'] as int),
+          xls.IntCellValue(sale['change_amount'] as int),
+          xls.TextCellValue(sale['cancel_reason'] as String? ?? ''),
+        ]);
+        final items = await widget.db.saleDetails(sale['id'] as int);
+        for (final item in items) {
+          detailSheet.appendRow([
+            xls.IntCellValue(sale['id'] as int), xls.TextCellValue(item['name'] as String),
+            xls.IntCellValue(item['qty'] as int), xls.IntCellValue(item['price'] as int),
+            xls.IntCellValue(item['subtotal'] as int),
+            xls.TextCellValue(sale['status'] == 'CANCELLED' ? 'DIBATALKAN' : 'BERHASIL')
+          ]);
+        }
+      }
+      final bytes = book.save();
+      if (bytes == null) throw Exception('Gagal membuat file Excel');
+      final stamp = DateFormat('yyyyMMdd_HHmm').format(now);
+      final path = await FilePicker.platform.saveFile(dialogTitle: 'Simpan Laporan Excel', fileName: 'cajo_laporan_$stamp.xlsx', type: FileType.custom, allowedExtensions: ['xlsx'], bytes: Uint8List.fromList(bytes));
+      if (path != null && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Laporan Excel berhasil disimpan.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ekspor Excel gagal: $e')));
+    }
+  }
+
+  Future<void> showSaleDetail(Map<String, Object?> sale) async {
+    final items = await widget.db.saleDetails(sale['id'] as int);
+    if (!mounted) return;
+    final dt = DateTime.tryParse(sale['created_at'] as String);
+    final cancelled = sale['status'] == 'CANCELLED';
+    await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      title: Text('Transaksi #${sale['id']}'),
+      content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(dt == null ? '-' : DateFormat('dd/MM/yyyy HH:mm:ss').format(dt)),
+        Wrap(spacing: 6, children: [Chip(label: Text(cancelled ? 'DIBATALKAN' : 'BERHASIL')), Chip(label: Text(sale['payment_method'] as String? ?? '-'))]),
+        const Divider(),
+        ...items.map((item) => Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(children: [
+          Expanded(child: Text('${item['name']}\n${item['qty']} x ${money.format(item['price'] as int)}')),
+          Text(money.format(item['subtotal'] as int))
+        ]))),
+        const Divider(),
+        _receiptRow('Total', money.format(sale['total'] as int), bold: true),
+        _receiptRow('Dibayar', money.format(sale['paid'] as int)),
+        _receiptRow('Kembalian', money.format(sale['change_amount'] as int)),
+        if (cancelled) Text('Alasan pembatalan: ${sale['cancel_reason'] ?? '-'}'),
+      ]))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
+        if (!cancelled) FilledButton.icon(onPressed: () { Navigator.pop(ctx); exportReceiptPdf(sale, items); }, icon: const Icon(Icons.picture_as_pdf), label: const Text('Simpan Bukti PDF')),
+      ],
+    ));
+  }
+
+  Widget _receiptRow(String label, String value, {bool bold = false}) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+      Text(label, style: TextStyle(fontWeight: bold ? FontWeight.bold : FontWeight.normal)),
+      Text(value, style: TextStyle(fontWeight: bold ? FontWeight.bold : FontWeight.normal)),
+    ]),
+  );
+
+  Future<void> exportReceiptPdf(Map<String, Object?> sale, List<Map<String, Object?>> items) async {
+    try {
+      final dt = DateTime.tryParse(sale['created_at'] as String);
+      final doc = pw.Document();
+      doc.addPage(pw.Page(pageFormat: const PdfPageFormat(230, 420, marginAll: 14), build: (ctx) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        pw.Center(child: pw.Text('CAJO', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold))),
+        pw.Center(child: pw.Text('BUKTI PEMBAYARAN')),
+        pw.SizedBox(height: 8),
+        pw.Text('No: #${sale['id']}'),
+        pw.Text(dt == null ? '-' : DateFormat('dd/MM/yyyy HH:mm:ss').format(dt)),
+        pw.Divider(),
+        ...items.map((item) => pw.Padding(padding: const pw.EdgeInsets.symmetric(vertical: 3), child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+          pw.Text(item['name'] as String),
+          pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [pw.Text('${item['qty']} x ${money.format(item['price'] as int)}'), pw.Text(money.format(item['subtotal'] as int))])
+        ]))),
+        pw.Divider(),
+        pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [pw.Text('TOTAL', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)), pw.Text(money.format(sale['total'] as int), style: pw.TextStyle(fontWeight: pw.FontWeight.bold))]),
+        pw.Text('Metode: ${sale['payment_method']}'),
+        pw.Text('Dibayar: ${money.format(sale['paid'] as int)}'),
+        pw.Text('Kembalian: ${money.format(sale['change_amount'] as int)}'),
+        pw.SizedBox(height: 10),
+        pw.Center(child: pw.Text('Terima kasih')),
+      ])));
+      final bytes = await doc.save();
+      final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
+      await FilePicker.platform.saveFile(dialogTitle: 'Simpan Bukti Pembayaran', fileName: 'cajo_struk_${sale['id']}_$stamp.pdf', type: FileType.custom, allowedExtensions: ['pdf'], bytes: Uint8List.fromList(bytes));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Bukti pembayaran gagal dibuat: $e')));
+    }
+  }
+
   Widget reportDashboard() {
     final totalRevenue = reportSalesData.fold<int>(
       0,
@@ -1510,7 +1684,7 @@ class _PosHomeState extends State<PosHome> {
                 label: const Text('Hari Ini'),
                 selected: reportDays == 1,
                 onSelected: (_) {
-                  setState(() => reportDays = 1);
+                  setState(() { reportDays = 1; customReportStart = null; customReportEnd = null; });
                   refreshReport();
                 },
               ),
@@ -1518,7 +1692,7 @@ class _PosHomeState extends State<PosHome> {
                 label: const Text('7 Hari'),
                 selected: reportDays == 7,
                 onSelected: (_) {
-                  setState(() => reportDays = 7);
+                  setState(() { reportDays = 7; customReportStart = null; customReportEnd = null; });
                   refreshReport();
                 },
               ),
@@ -1526,9 +1700,19 @@ class _PosHomeState extends State<PosHome> {
                 label: const Text('30 Hari'),
                 selected: reportDays == 30,
                 onSelected: (_) {
-                  setState(() => reportDays = 30);
+                  setState(() { reportDays = 30; customReportStart = null; customReportEnd = null; });
                   refreshReport();
                 },
+              ),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final range = await chooseReportRange();
+                  if (range == null || !mounted) return;
+                  setState(() { customReportStart = range.start; customReportEnd = range.end; });
+                  await refreshReport();
+                },
+                icon: const Icon(Icons.date_range),
+                label: Text(customReportStart == null ? 'Pilih Tanggal' : '${DateFormat('dd/MM').format(customReportStart!)} - ${DateFormat('dd/MM').format(customReportEnd!)}'),
               ),
               IconButton(
                 tooltip: 'Muat ulang laporan',
@@ -1537,6 +1721,10 @@ class _PosHomeState extends State<PosHome> {
               ),
             ],
           ),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            OutlinedButton.icon(onPressed: exportReportPdf, icon: const Icon(Icons.picture_as_pdf), label: const Text('Ekspor PDF')),
+            OutlinedButton.icon(onPressed: exportReportExcel, icon: const Icon(Icons.table_view), label: const Text('Ekspor Excel')),
+          ]),
           if (reportLoading) const LinearProgressIndicator(),
           const SizedBox(height: 8),
           Wrap(
@@ -2016,70 +2204,33 @@ class _PosHomeState extends State<PosHome> {
     noteController.dispose();
   }
 
+
   Widget history() => RefreshIndicator(
-      onRefresh: refresh,
-      child: sales.isEmpty
-          ? const Center(child: Text('Belum ada transaksi'))
-          : ListView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount: sales.length,
-              itemBuilder: (context, i) {
-                final sale = sales[i];
-                final date = DateTime.tryParse(sale['created_at'] as String);
-                return Card(
-                    child: ListTile(
-                        leading: const CircleAvatar(
-                            backgroundColor: Color(0xFFE6F3E3),
-                            child: Icon(Icons.receipt, color: green)),
-                        title: Text('Transaksi #${sale['id']}'),
-                        subtitle: Text(
-                          '${date == null ? '' : DateFormat('dd/MM/yyyy HH:mm').format(date)}'
-                          '${sale['status'] == 'CANCELLED' ? '\nAlasan: ${sale['cancel_reason'] ?? '-'}' : ''}',
-                        ),
-                        trailing: sale['status'] == 'CANCELLED'
-                            ? const Chip(label: Text('Dibatalkan'))
-                            : PopupMenuButton<String>(
-                                onSelected: (value) async {
-                                  if (value != 'cancel') return;
-                                  final reasonController = TextEditingController();
-                                  var refundCash = false;
-                                  final result = await showDialog<Map<String, Object?>>(
-                                    context: context,
-                                    builder: (dialogContext) => StatefulBuilder(
-                                      builder: (dialogContext, setDialogState) => AlertDialog(
-                                        title: Text('Batalkan transaksi #${sale['id']}?'),
-                                        content: Column(mainAxisSize: MainAxisSize.min, children: [
-                                          const Text('Stok akan dikembalikan otomatis.'),
-                                          TextField(controller: reasonController, decoration: const InputDecoration(labelText: 'Alasan pembatalan')),
-                                          if (sale['payment_method'] == 'CASH')
-                                            CheckboxListTile(
-                                              contentPadding: EdgeInsets.zero,
-                                              value: refundCash,
-                                              title: const Text('Uang tunai benar-benar dikembalikan'),
-                                              onChanged: (v) => setDialogState(() => refundCash = v ?? false),
-                                            ),
-                                        ]),
-                                        actions: [
-                                          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Batal')),
-                                          FilledButton(onPressed: () => Navigator.pop(dialogContext, {'reason': reasonController.text, 'refund': refundCash}), child: const Text('Batalkan transaksi')),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                  reasonController.dispose();
-                                  if (result == null || !mounted) return;
-                                  try {
-                                    await widget.db.cancelSale(sale['id'] as int, result['reason'] as String, refundCash: result['refund'] as bool);
-                                    await refresh();
-                                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Transaksi dibatalkan dan stok dikembalikan.')));
-                                  } catch (e) {
-                                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
-                                  }
-                                },
-                                itemBuilder: (context) => const [PopupMenuItem(value: 'cancel', child: Text('Batalkan transaksi'))],
-                              )));
-              },
-            ));
+    onRefresh: refresh,
+    child: sales.isEmpty ? const Center(child: Text('Belum ada transaksi')) : ListView.builder(
+      padding: const EdgeInsets.all(12),
+      itemCount: sales.length,
+      itemBuilder: (context, i) {
+        final sale = sales[i];
+        final dt = DateTime.tryParse(sale['created_at'] as String);
+        final cancelled = sale['status'] == 'CANCELLED';
+        return Card(child: ListTile(
+          onTap: () => showSaleDetail(sale),
+          leading: CircleAvatar(
+            backgroundColor: cancelled ? Colors.red.shade50 : const Color(0xFFE6F3E3),
+            child: Icon(cancelled ? Icons.cancel_outlined : Icons.receipt, color: cancelled ? Colors.red : green),
+          ),
+          title: Text('Transaksi #${sale['id']}'),
+          subtitle: Text('${dt == null ? '-' : DateFormat('dd/MM/yyyy HH:mm').format(dt)} • ${sale['payment_method'] == 'QRIS' ? 'QRIS' : 'Cash'}${cancelled ? '\nDIBATALKAN • ${sale['cancel_reason'] ?? '-'}' : '\nKetuk untuk detail dan bukti pembayaran'}'),
+          isThreeLine: true,
+          trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(money.format(sale['total'] as int), style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text(cancelled ? 'Dibatalkan' : 'Berhasil', style: TextStyle(fontSize: 11, color: cancelled ? Colors.red : Colors.green)),
+          ]),
+        ));
+      },
+    ),
+  );
 
   Widget stockHistory() => RefreshIndicator(
         onRefresh: refresh,
