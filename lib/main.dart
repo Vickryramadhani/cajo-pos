@@ -512,25 +512,34 @@ Future<void> deleteProduct(int id) async {
       throw Exception('File bukan backup CAJO POS yang didukung');
     }
     final tables = backup['tables'] as Map<String, dynamic>;
-    const names = ['products', 'sales', 'sale_items', 'stock_movements', 'cash_movements', 'cash_sessions', 'cash_session_history'];
-    for (final name in names) {
+    const requiredNames = ['products', 'sales', 'sale_items', 'stock_movements', 'cash_movements', 'cash_sessions'];
+    for (final name in requiredNames) {
       final rows = tables[name];
       if (rows is! List || rows.any((row) => row is! Map)) {
         throw Exception('Data tabel $name tidak lengkap atau rusak');
       }
     }
+    final historyRows = tables['cash_session_history'] ?? <dynamic>[];
+    if (historyRows is! List || historyRows.any((row) => row is! Map)) {
+      throw Exception('Data riwayat sesi kas tidak valid');
+    }
     await db.transaction((txn) async {
       await txn.delete('sale_items');
       await txn.delete('stock_movements');
       await txn.delete('cash_movements');
+      await txn.delete('cash_session_history');
       await txn.delete('cash_sessions');
       await txn.delete('sales');
       await txn.delete('products');
-      for (final name in names) {
+      for (final name in requiredNames) {
         for (final row in tables[name] as List) {
           await txn.insert(name, Map<String, Object?>.from(row as Map),
               conflictAlgorithm: ConflictAlgorithm.replace);
         }
+      }
+      for (final row in historyRows) {
+        await txn.insert('cash_session_history', Map<String, Object?>.from(row as Map),
+            conflictAlgorithm: ConflictAlgorithm.replace);
       }
     });
   }
