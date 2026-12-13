@@ -2,6 +2,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
@@ -414,6 +418,45 @@ Future<void> deleteProduct(int id) async {
     });
   }
 
+  Future<Map<String, Object?>> exportBackup() async {
+    const names = ['products', 'sales', 'sale_items', 'stock_movements', 'cash_movements', 'cash_sessions'];
+    final tables = <String, dynamic>{};
+    for (final name in names) {
+      tables[name] = await db.query(name, orderBy: 'id ASC');
+    }
+    return {'app': 'CAJO POS', 'backup_version': 1,
+      'exported_at': DateTime.now().toIso8601String(), 'tables': tables};
+  }
+
+  Future<void> restoreBackup(Map<String, dynamic> backup) async {
+    if (backup['app'] != 'CAJO POS' || backup['backup_version'] != 1 ||
+        backup['tables'] is! Map<String, dynamic>) {
+      throw Exception('File bukan backup CAJO POS yang didukung');
+    }
+    final tables = backup['tables'] as Map<String, dynamic>;
+    const names = ['products', 'sales', 'sale_items', 'stock_movements', 'cash_movements', 'cash_sessions'];
+    for (final name in names) {
+      final rows = tables[name];
+      if (rows is! List || rows.any((row) => row is! Map)) {
+        throw Exception('Data tabel $name tidak lengkap atau rusak');
+      }
+    }
+    await db.transaction((txn) async {
+      await txn.delete('sale_items');
+      await txn.delete('stock_movements');
+      await txn.delete('cash_movements');
+      await txn.delete('cash_sessions');
+      await txn.delete('sales');
+      await txn.delete('products');
+      for (final name in names) {
+        for (final row in tables[name] as List) {
+          await txn.insert(name, Map<String, Object?>.from(row as Map),
+              conflictAlgorithm: ConflictAlgorithm.replace);
+        }
+      }
+    });
+  }
+
   Future<List<Map<String, Object?>>> stockMovements() {
     return db.query(
       'stock_movements',
@@ -444,23 +487,25 @@ Future<void> deleteProduct(int id) async {
     }
 
     await db.transaction((txn) async {
+      final sessions = await txn.query('cash_sessions',
+          where: 'session_date = ?', whereArgs: [dateKey()], limit: 1);
+      if (sessions.isEmpty) throw Exception('Buka kas harian terlebih dahulu');
+      if (sessions.first['closed_at'] != null) throw Exception('Kas hari ini sudah ditutup');
       if (type == 'OUT') {
-        final salesRows = await txn.rawQuery(
-          "SELECT COALESCE(SUM(total), 0) AS total FROM sales WHERE payment_method = 'CASH'",
-        );
-        final movementRows = await txn.rawQuery('''
-          SELECT COALESCE(SUM(
-            CASE WHEN movement_type = 'IN' THEN amount ELSE -amount END
-          ), 0) AS balance
-          FROM cash_movements
-        ''');
-        final balance = ((salesRows.first['total'] as int?) ?? 0) +
-            ((movementRows.first['balance'] as int?) ?? 0);
-        if (amount > balance) {
-          throw Exception('Saldo kas tidak mencukupi');
-        }
+        final now = DateTime.now();
+        final start = DateTime(now.year, now.month, now.day).toIso8601String();
+        final end = DateTime(now.year, now.month, now.day + 1).toIso8601String();
+        final sr = await txn.rawQuery(
+          "SELECT COALESCE(SUM(total), 0) AS total FROM sales WHERE payment_method = 'CASH' AND created_at >= ? AND created_at < ?",
+          [start, end]);
+        final mr = await txn.rawQuery('''
+          SELECT COALESCE(SUM(CASE WHEN movement_type='IN' THEN amount ELSE -amount END),0) AS balance
+          FROM cash_movements WHERE created_at >= ? AND created_at < ?
+        ''', [start, end]);
+        final balance = (sessions.first['opening_cash'] as int) +
+            ((sr.first['total'] as int?) ?? 0) + ((mr.first['balance'] as int?) ?? 0);
+        if (amount > balance) throw Exception('Saldo kas tidak mencukupi');
       }
-
       await txn.insert('cash_movements', {
         'movement_type': type,
         'amount': amount,
@@ -573,6 +618,12 @@ Future<void> deleteProduct(int id) async {
     }
 
     await db.transaction((txn) async {
+      final sessions = await txn.query('cash_sessions',
+          where: 'session_date = ?', whereArgs: [dateKey()], limit: 1);
+      if (sessions.isEmpty) throw Exception('Buka kas harian sebelum mulai transaksi');
+      if (sessions.first['closed_at'] != null) {
+        throw Exception('Kas hari ini sudah ditutup. Transaksi tidak dapat dilakukan');
+      }
       for (final item in cart) {
         final rows = await txn.query(
           'products',
