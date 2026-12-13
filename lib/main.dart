@@ -381,6 +381,13 @@ Future<void> deleteProduct(int id) async {
       if (saleRows.isEmpty) throw Exception('Transaksi tidak ditemukan');
       final sale = saleRows.first;
       if (sale['status'] == 'CANCELLED') throw Exception('Transaksi sudah dibatalkan');
+      if (refundCash && sale['payment_method'] == 'CASH') {
+        final sessions = await txn.query('cash_sessions',
+            where: 'session_date = ?', whereArgs: [dateKey()], limit: 1);
+        if (sessions.isEmpty || sessions.first['closed_at'] != null) {
+          throw Exception('Refund tunai harus dicatat saat sesi kas hari ini masih terbuka');
+        }
+      }
       final items = await txn.query('sale_items', where: 'sale_id = ?', whereArgs: [saleId]);
       if (items.isEmpty) throw Exception('Detail transaksi tidak ditemukan');
       final now = DateTime.now().toIso8601String();
@@ -886,6 +893,16 @@ class _PosHomeState extends State<PosHome> {
 
   Future<void> pay() async {
     if (cart.isEmpty) return;
+    await refresh();
+    if (cashSession == null || cashSession!['closed_at'] != null) {
+      if (mounted) {
+        setState(() => tab = 6);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Buka kas harian terlebih dahulu sebelum menerima transaksi.')),
+        );
+      }
+      return;
+    }
 
     // Pilih metode pembayaran
     final method = await showDialog<String>(
@@ -2422,7 +2439,7 @@ class _PosHomeState extends State<PosHome> {
     child: ListView(padding: const EdgeInsets.all(12), children: [
       const Text('Manajemen Kas Harian', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
       const SizedBox(height: 4),
-      Text(DateFormat('EEEE, dd MMMM yyyy', 'id_ID').format(DateTime.now()),
+      Text(DateFormat('dd/MM/yyyy').format(DateTime.now()),
         style: const TextStyle(color: Colors.black54)),
       const SizedBox(height: 12),
       if (cashSession == null)
