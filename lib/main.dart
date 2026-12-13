@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
@@ -295,10 +299,15 @@ Future<void> deleteProduct(int id) async {
   Future<void> openCashSession(int openingCash) async {
     if (openingCash < 0) throw Exception('Modal awal tidak valid');
     final now = DateTime.now();
-    await db.insert('cash_sessions', {
-      'session_date': dateKey(now),
-      'opening_cash': openingCash,
-      'opened_at': now.toIso8601String(),
+    await db.transaction((txn) async {
+      final existing = await txn.query('cash_sessions',
+          where: 'session_date = ?', whereArgs: [dateKey(now)], limit: 1);
+      if (existing.isNotEmpty) throw Exception('Sesi kas hari ini sudah pernah dibuka');
+      await txn.insert('cash_sessions', {
+        'session_date': dateKey(now),
+        'opening_cash': openingCash,
+        'opened_at': now.toIso8601String(),
+      });
     });
   }
 
@@ -327,24 +336,38 @@ Future<void> deleteProduct(int id) async {
   }
 
   Future<void> closeCashSession(int actualCash, String note) async {
-    final session = await todayCashSession();
-    if (session == null) throw Exception('Kas hari ini belum dibuka');
-    if (session['closed_at'] != null) throw Exception('Kas hari ini sudah ditutup');
-    final summary = await todayCashSummary();
-    final expected = (session['opening_cash'] as int) +
-        summary['cash']! + summary['cash_in']! - summary['cash_out']!;
-    final now = DateTime.now().toIso8601String();
-    await db.update('cash_sessions', {
-      'closing_cash': actualCash,
-      'expected_cash': expected,
-      'variance': actualCash - expected,
-      'cash_sales': summary['cash'],
-      'qris_sales': summary['qris'],
-      'cash_in': summary['cash_in'],
-      'cash_out': summary['cash_out'],
-      'closed_at': now,
-      'note': note.trim(),
-    }, where: 'id = ?', whereArgs: [session['id']]);
+    if (actualCash < 0) throw Exception('Uang fisik tidak valid');
+    await db.transaction((txn) async {
+      final rows = await txn.query('cash_sessions',
+          where: 'session_date = ?', whereArgs: [dateKey()], limit: 1);
+      if (rows.isEmpty) throw Exception('Kas hari ini belum dibuka');
+      final session = rows.first;
+      if (session['closed_at'] != null) throw Exception('Kas hari ini sudah ditutup');
+      final now = DateTime.now();
+      final start = DateTime(now.year, now.month, now.day).toIso8601String();
+      final end = DateTime(now.year, now.month, now.day + 1).toIso8601String();
+      final sr = await txn.rawQuery('''
+        SELECT COALESCE(SUM(CASE WHEN payment_method='CASH' THEN total ELSE 0 END),0) AS cash,
+               COALESCE(SUM(CASE WHEN payment_method='QRIS' THEN total ELSE 0 END),0) AS qris
+        FROM sales WHERE created_at >= ? AND created_at < ?
+      ''', [start, end]);
+      final mr = await txn.rawQuery('''
+        SELECT COALESCE(SUM(CASE WHEN movement_type='IN' THEN amount ELSE 0 END),0) AS cash_in,
+               COALESCE(SUM(CASE WHEN movement_type='OUT' THEN amount ELSE 0 END),0) AS cash_out
+        FROM cash_movements WHERE created_at >= ? AND created_at < ?
+      ''', [start, end]);
+      final cash = (sr.first['cash'] as int?) ?? 0;
+      final qris = (sr.first['qris'] as int?) ?? 0;
+      final cashIn = (mr.first['cash_in'] as int?) ?? 0;
+      final cashOut = (mr.first['cash_out'] as int?) ?? 0;
+      final expected = (session['opening_cash'] as int) + cash + cashIn - cashOut;
+      await txn.update('cash_sessions', {
+        'closing_cash': actualCash, 'expected_cash': expected,
+        'variance': actualCash - expected, 'cash_sales': cash,
+        'qris_sales': qris, 'cash_in': cashIn, 'cash_out': cashOut,
+        'closed_at': now.toIso8601String(), 'note': note.trim(),
+      }, where: 'id = ?', whereArgs: [session['id']]);
+    });
   }
 
   Future<void> cancelSale(int saleId, String reason, {required bool refundCash}) async {
@@ -691,6 +714,8 @@ class _PosHomeState extends State<PosHome> {
   List<Map<String, Object?>> sales = [];
   List<Map<String, Object?>> stockMovements = [];
   List<Map<String, Object?>> cashMovementRows = [];
+  Map<String, Object?>? cashSession;
+  Map<String, int> dailyCash = {'cash': 0, 'qris': 0, 'cash_in': 0, 'cash_out': 0};
   int cashSalesAmount = 0;
   final List<CartLine> cart = [];
   String category = 'Semua';
@@ -715,6 +740,8 @@ class _PosHomeState extends State<PosHome> {
     final m = await widget.db.stockMovements();
     final cm = await widget.db.cashMovements();
     final cashSales = await widget.db.cashSalesTotal();
+    final session = await widget.db.todayCashSession();
+    final summary = await widget.db.todayCashSummary();
 
     if (mounted) {
       setState(() {
@@ -723,6 +750,8 @@ class _PosHomeState extends State<PosHome> {
         stockMovements = m;
         cashMovementRows = cm;
         cashSalesAmount = cashSales;
+        cashSession = session;
+        dailyCash = summary;
       });
       if (tab == 3) {
         await refreshReport();
@@ -2092,7 +2121,7 @@ class _PosHomeState extends State<PosHome> {
   Future<void> showCashMovement(String type) async {
     final isIncoming = type == 'IN';
     final categories = isIncoming
-        ? ['Modal Awal', 'Penambahan Modal', 'Setoran', 'Lainnya']
+        ? ['Penambahan Modal', 'Setoran', 'Pengembalian', 'Lainnya']
         : ['Belanja Bahan', 'Operasional', 'Pribadi', 'Lainnya'];
     String selectedCategory = categories.first;
     String amountText = '';
