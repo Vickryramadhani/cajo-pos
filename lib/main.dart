@@ -438,12 +438,19 @@ Future<void> deleteProduct(int id) async {
 
   Future<Map<String, Object?>> exportBackup() async {
     const names = ['products', 'sales', 'sale_items', 'stock_movements', 'cash_movements', 'cash_sessions'];
-    final tables = <String, dynamic>{};
-    for (final name in names) {
-      tables[name] = await db.query(name, orderBy: 'id ASC');
-    }
-    return {'app': 'CAJO POS', 'backup_version': 1,
-      'exported_at': DateTime.now().toIso8601String(), 'tables': tables};
+    final tables = await db.transaction((txn) async {
+      final snapshot = <String, dynamic>{};
+      for (final name in names) {
+        snapshot[name] = await txn.query(name, orderBy: 'id ASC');
+      }
+      return snapshot;
+    });
+    return {
+      'app': 'CAJO POS',
+      'backup_version': 1,
+      'exported_at': DateTime.now().toIso8601String(),
+      'tables': tables,
+    };
   }
 
   Future<void> restoreBackup(Map<String, dynamic> backup) async {
