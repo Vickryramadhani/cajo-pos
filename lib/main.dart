@@ -387,6 +387,21 @@ Future<void> deleteProduct(int id) async {
         if (sessions.isEmpty || sessions.first['closed_at'] != null) {
           throw Exception('Refund tunai harus dicatat saat sesi kas hari ini masih terbuka');
         }
+        final now = DateTime.now();
+        final start = DateTime(now.year, now.month, now.day).toIso8601String();
+        final end = DateTime(now.year, now.month, now.day + 1).toIso8601String();
+        final sr = await txn.rawQuery(
+          "SELECT COALESCE(SUM(total),0) AS total FROM sales WHERE payment_method='CASH' AND created_at >= ? AND created_at < ?",
+          [start, end]);
+        final mr = await txn.rawQuery('''
+          SELECT COALESCE(SUM(CASE WHEN movement_type='IN' THEN amount ELSE -amount END),0) AS balance
+          FROM cash_movements WHERE created_at >= ? AND created_at < ?
+        ''', [start, end]);
+        final drawer = (sessions.first['opening_cash'] as int) +
+            ((sr.first['total'] as int?) ?? 0) + ((mr.first['balance'] as int?) ?? 0);
+        if ((sale['total'] as int) > drawer) {
+          throw Exception('Uang di laci tidak cukup untuk mengembalikan pembayaran tunai');
+        }
       }
       final items = await txn.query('sale_items', where: 'sale_id = ?', whereArgs: [saleId]);
       if (items.isEmpty) throw Exception('Detail transaksi tidak ditemukan');
