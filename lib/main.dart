@@ -45,7 +45,7 @@ class CajoDatabase {
 
     final db = await openDatabase(
       path,
-      version: 5,
+      version: 6,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE products(
@@ -126,6 +126,15 @@ class CajoDatabase {
             note TEXT
           )
         ''');
+        await db.execute('''
+          CREATE TABLE cash_session_history(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id INTEGER NOT NULL,
+            action TEXT NOT NULL,
+            details TEXT NOT NULL,
+            created_at TEXT NOT NULL
+          )
+        ''');
 
         final batch = db.batch();
 
@@ -188,6 +197,17 @@ class CajoDatabase {
               cash_out INTEGER NOT NULL DEFAULT 0,
               closed_at TEXT,
               note TEXT
+            )
+          ''');
+        }
+        if (oldVersion < 6) {
+          await db.execute('''
+            CREATE TABLE cash_session_history(
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              session_id INTEGER NOT NULL,
+              action TEXT NOT NULL,
+              details TEXT NOT NULL,
+              created_at TEXT NOT NULL
             )
           ''');
         }
@@ -296,6 +316,29 @@ Future<void> deleteProduct(int id) async {
     return rows.isEmpty ? null : rows.first;
   }
 
+  Future<List<Map<String, Object?>>> cashSessionHistory() =>
+      db.query('cash_session_history', orderBy: 'id DESC', limit: 100);
+
+  Future<void> reopenCashSession() async {
+    await db.transaction((txn) async {
+      final rows = await txn.query('cash_sessions',
+          where: 'session_date = ?', whereArgs: [dateKey()], limit: 1);
+      if (rows.isEmpty) throw Exception('Sesi kas hari ini tidak ditemukan');
+      final session = rows.first;
+      if (session['closed_at'] == null) throw Exception('Kas masih berjalan');
+      final now = DateTime.now().toIso8601String();
+      final details = 'Kas dibuka kembali. Penutupan sebelumnya: uang dihitung ${session['closing_cash'] ?? 0}, perkiraan ${session['expected_cash'] ?? 0}, selisih ${session['variance'] ?? 0}. Catatan: ${session['note'] ?? '-'}';
+      await txn.insert('cash_session_history', {
+        'session_id': session['id'], 'action': 'REOPEN',
+        'details': details, 'created_at': now,
+      });
+      await txn.update('cash_sessions', {
+        'closed_at': null, 'closing_cash': null, 'expected_cash': null,
+        'variance': null, 'note': null,
+      }, where: 'id = ?', whereArgs: [session['id']]);
+    });
+  }
+
   Future<void> openCashSession(int openingCash) async {
     if (openingCash < 0) throw Exception('Modal awal tidak valid');
     final now = DateTime.now();
@@ -303,10 +346,15 @@ Future<void> deleteProduct(int id) async {
       final existing = await txn.query('cash_sessions',
           where: 'session_date = ?', whereArgs: [dateKey(now)], limit: 1);
       if (existing.isNotEmpty) throw Exception('Sesi kas hari ini sudah pernah dibuka');
-      await txn.insert('cash_sessions', {
+      final sessionId = await txn.insert('cash_sessions', {
         'session_date': dateKey(now),
         'opening_cash': openingCash,
         'opened_at': now.toIso8601String(),
+      });
+      await txn.insert('cash_session_history', {
+        'session_id': sessionId, 'action': 'OPEN',
+        'details': 'Kas dibuka dengan modal awal ${money.format(openingCash)}.',
+        'created_at': now.toIso8601String(),
       });
     });
   }
@@ -367,6 +415,11 @@ Future<void> deleteProduct(int id) async {
         'qris_sales': qris, 'cash_in': cashIn, 'cash_out': cashOut,
         'closed_at': now.toIso8601String(), 'note': note.trim(),
       }, where: 'id = ?', whereArgs: [session['id']]);
+      await txn.insert('cash_session_history', {
+        'session_id': session['id'], 'action': 'CLOSE',
+        'details': 'Kas ditutup. Uang dihitung ${money.format(actualCash)}, perkiraan ${money.format(expected)}, selisih ${money.format(actualCash - expected)}. Penjualan Cash ${money.format(cash)}, QRIS ${money.format(qris)}, Cash In ${money.format(cashIn)}, Cash Out ${money.format(cashOut)}. Catatan: ${note.trim().isEmpty ? '-' : note.trim()}.',
+        'created_at': now.toIso8601String(),
+      });
     });
   }
 
@@ -437,7 +490,7 @@ Future<void> deleteProduct(int id) async {
   }
 
   Future<Map<String, Object?>> exportBackup() async {
-    const names = ['products', 'sales', 'sale_items', 'stock_movements', 'cash_movements', 'cash_sessions'];
+    const names = ['products', 'sales', 'sale_items', 'stock_movements', 'cash_movements', 'cash_sessions', 'cash_session_history'];
     final tables = await db.transaction((txn) async {
       final snapshot = <String, dynamic>{};
       for (final name in names) {
@@ -459,7 +512,7 @@ Future<void> deleteProduct(int id) async {
       throw Exception('File bukan backup CAJO POS yang didukung');
     }
     final tables = backup['tables'] as Map<String, dynamic>;
-    const names = ['products', 'sales', 'sale_items', 'stock_movements', 'cash_movements', 'cash_sessions'];
+    const names = ['products', 'sales', 'sale_items', 'stock_movements', 'cash_movements', 'cash_sessions', 'cash_session_history'];
     for (final name in names) {
       final rows = tables[name];
       if (rows is! List || rows.any((row) => row is! Map)) {
@@ -791,6 +844,7 @@ class _PosHomeState extends State<PosHome> {
   List<Map<String, Object?>> stockMovements = [];
   List<Map<String, Object?>> cashMovementRows = [];
   Map<String, Object?>? cashSession;
+  List<Map<String, Object?>> cashSessionHistoryRows = [];
   Map<String, int> dailyCash = {'cash': 0, 'qris': 0, 'cash_in': 0, 'cash_out': 0};
   final List<CartLine> cart = [];
   String category = 'Semua';
@@ -815,6 +869,7 @@ class _PosHomeState extends State<PosHome> {
     final m = await widget.db.stockMovements();
     final cm = await widget.db.cashMovements();
     final session = await widget.db.todayCashSession();
+    final sessionHistory = await widget.db.cashSessionHistory();
     final summary = await widget.db.todayCashSummary();
 
     if (mounted) {
@@ -824,6 +879,7 @@ class _PosHomeState extends State<PosHome> {
         stockMovements = m;
         cashMovementRows = cm;
         cashSession = session;
+        cashSessionHistoryRows = sessionHistory;
         dailyCash = summary;
       });
       if (tab == 3) {
@@ -2309,6 +2365,30 @@ class _PosHomeState extends State<PosHome> {
   }
 
 
+  Future<void> showReopenCashConfirmation() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Buka Kembali Kas?'),
+        content: const Text('Sesi kas hari ini akan diaktifkan kembali. Modal awal dan seluruh transaksi tetap tersimpan. Riwayat penutupan sebelumnya tidak akan dihapus.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Buka Kembali')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await widget.db.reopenCashSession();
+      await refresh();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Kas berhasil dibuka kembali.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+    }
+  }
+
   Future<void> showOpenCashDialog() async {
     var openingCashText = '0';
     final amount = await showDialog<int>(
@@ -2499,7 +2579,13 @@ class _PosHomeState extends State<PosHome> {
           SizedBox(width: double.infinity, child: OutlinedButton.icon(
             onPressed: showCloseCashDialog, icon: const Icon(Icons.lock),
             label: const Text('Tutup Kas Hari Ini'))),
-        ] else
+        ] else ...[
+          SizedBox(width: double.infinity, child: OutlinedButton.icon(
+            onPressed: showReopenCashConfirmation,
+            icon: const Icon(Icons.lock_open),
+            label: const Text('Buka Kembali Kas Hari Ini'),
+          )),
+          const SizedBox(height: 8),
           Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(14), child: Column(
             children: [
               _cashSummaryTile('Uang Fisik Dihitung', cashSession!['closing_cash'] as int? ?? 0),
@@ -2508,6 +2594,7 @@ class _PosHomeState extends State<PosHome> {
               if ((cashSession!['note'] as String? ?? '').isNotEmpty)
                 Text('Catatan: ${cashSession!['note']}'),
             ]))),
+        ],
       ],
       const SizedBox(height: 20),
       const Text('Backup & Restore', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
@@ -2522,7 +2609,24 @@ class _PosHomeState extends State<PosHome> {
         onPressed: restoreDatabase, icon: const Icon(Icons.restore),
         label: const Text('Restore dari Backup')),
       const SizedBox(height: 20),
-      const Text('Riwayat Pergerakan Kas', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+      const Text('Riwayat Perubahan Sesi Kas', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 8),
+      if (cashSessionHistoryRows.isEmpty)
+        const Card(elevation: 0, child: Padding(padding: EdgeInsets.all(14), child: Text('Belum ada riwayat perubahan sesi kas.')))
+      else
+        ...cashSessionHistoryRows.map((entry) {
+          final when = DateTime.tryParse(entry['created_at'] as String);
+          final action = entry['action'] as String;
+          final label = action == 'OPEN' ? 'Buka Kas' : action == 'REOPEN' ? 'Buka Kembali Kas' : 'Tutup Kas';
+          return Card(elevation: 0, child: ListTile(
+            leading: CircleAvatar(child: Icon(action == 'CLOSE' ? Icons.lock : Icons.lock_open)),
+            title: Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text('${when == null ? '-' : DateFormat('dd/MM/yyyy HH:mm:ss').format(when)}\\n${entry['details']}'),
+            isThreeLine: true,
+          ));
+        }),
+      const SizedBox(height: 18),
+      const Text('Riwayat Pergerakan Uang', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
       const SizedBox(height: 8),
       if (cashMovementRows.isEmpty)
         const Card(elevation: 0, child: Padding(padding: EdgeInsets.all(16),
