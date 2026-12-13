@@ -1604,9 +1604,11 @@ class _PosHomeState extends State<PosHome> {
         item['day'] as String: item['revenue'] as int,
     };
     final now = DateTime.now();
-    final firstDay = DateTime(now.year, now.month, now.day)
+    final firstDay = customReportStart ?? DateTime(now.year, now.month, now.day)
         .subtract(Duration(days: reportDays - 1));
-    final dailyValues = List.generate(reportDays, (index) {
+    final lastDay = customReportEnd ?? DateTime(now.year, now.month, now.day);
+    final visibleDays = lastDay.difference(firstDay).inDays + 1;
+    final dailyValues = List.generate(visibleDays, (index) {
       final date = firstDay.add(Duration(days: index));
       final key = DateFormat('yyyy-MM-dd').format(date);
       return {
