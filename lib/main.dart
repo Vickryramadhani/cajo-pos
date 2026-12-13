@@ -785,7 +785,6 @@ class _PosHomeState extends State<PosHome> {
   List<Map<String, Object?>> cashMovementRows = [];
   Map<String, Object?>? cashSession;
   Map<String, int> dailyCash = {'cash': 0, 'qris': 0, 'cash_in': 0, 'cash_out': 0};
-  int cashSalesAmount = 0;
   final List<CartLine> cart = [];
   String category = 'Semua';
   String search = '';
@@ -808,7 +807,6 @@ class _PosHomeState extends State<PosHome> {
     final s = await widget.db.sales();
     final m = await widget.db.stockMovements();
     final cm = await widget.db.cashMovements();
-    final cashSales = await widget.db.cashSalesTotal();
     final session = await widget.db.todayCashSession();
     final summary = await widget.db.todayCashSummary();
 
@@ -818,7 +816,6 @@ class _PosHomeState extends State<PosHome> {
         sales = s;
         stockMovements = m;
         cashMovementRows = cm;
-        cashSalesAmount = cashSales;
         cashSession = session;
         dailyCash = summary;
       });
@@ -861,16 +858,6 @@ class _PosHomeState extends State<PosHome> {
   }
 
   int get total => cart.fold(0, (sum, item) => sum + item.subtotal);
-
-  int get cashInTotal => cashMovementRows
-      .where((item) => item['movement_type'] == 'IN')
-      .fold(0, (sum, item) => sum + (item['amount'] as int));
-
-  int get cashOutTotal => cashMovementRows
-      .where((item) => item['movement_type'] == 'OUT')
-      .fold(0, (sum, item) => sum + (item['amount'] as int));
-
-  int get cashBalance => cashSalesAmount + cashInTotal - cashOutTotal;
 
   void addProduct(Map<String, Object?> product) {
     final id = product['id'] as int;
