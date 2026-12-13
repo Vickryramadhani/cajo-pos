@@ -2285,167 +2285,252 @@ class _PosHomeState extends State<PosHome> {
     }
   }
 
-  Widget cashManagement() => RefreshIndicator(
-        onRefresh: refresh,
-        child: ListView(
-          padding: const EdgeInsets.all(12),
-          children: [
-            const Text(
-              'Manajemen Kas',
-              style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Pantau uang tunai masuk dan keluar. Pembayaran QRIS tidak dihitung.',
-              style: TextStyle(color: Colors.black54),
-            ),
-            const SizedBox(height: 14),
-            Card(
-              elevation: 0,
-              color: green,
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Saldo Kas Saat Ini',
-                        style: TextStyle(color: Colors.white)),
-                    const SizedBox(height: 6),
-                    Text(
-                      money.format(cashBalance),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 27,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Penjualan tunai: ${money.format(cashSalesAmount)}',
-                      style: const TextStyle(color: Colors.white),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: Card(
-                    elevation: 0,
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Cash In',
-                              style: TextStyle(color: Colors.green)),
-                          const SizedBox(height: 4),
-                          Text(money.format(cashInTotal),
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Card(
-                    elevation: 0,
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Cash Out',
-                              style: TextStyle(color: Colors.red)),
-                          const SizedBox(height: 4),
-                          Text(money.format(cashOutTotal),
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: () => showCashMovement('IN'),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Cash In'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                        backgroundColor: Colors.red.shade600),
-                    onPressed: () => showCashMovement('OUT'),
-                    icon: const Icon(Icons.remove),
-                    label: const Text('Cash Out'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            const Text(
-              'Riwayat Pergerakan Kas',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            if (cashMovementRows.isEmpty)
-              const Card(
-                elevation: 0,
-                child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text(
-                    'Belum ada Cash In atau Cash Out. Modal awal bisa dicatat melalui Cash In dengan kategori Modal Awal.',
-                  ),
-                ),
-              )
-            else
-              ...cashMovementRows.map((item) {
-                final incoming = item['movement_type'] == 'IN';
-                final date = DateTime.tryParse(item['created_at'] as String);
-                return Card(
-                  elevation: 0,
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: incoming
-                          ? Colors.green.shade100
-                          : Colors.red.shade100,
-                      child: Icon(
-                        incoming ? Icons.south_west : Icons.north_east,
-                        color: incoming ? Colors.green : Colors.red,
-                      ),
-                    ),
-                    title: Text(
-                      '${incoming ? 'Cash In' : 'Cash Out'} • ${item['category']}',
-                    ),
-                    subtitle: Text(
-                      '${date == null ? '-' : DateFormat('dd/MM/yyyy HH:mm').format(date)}'
-                      '${(item['note'] as String? ?? '').isEmpty ? '' : '\n${item['note']}'}',
-                    ),
-                    isThreeLine: (item['note'] as String? ?? '').isNotEmpty,
-                    trailing: Text(
-                      '${incoming ? '+' : '-'}${money.format(item['amount'] as int)}',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: incoming ? Colors.green : Colors.red,
-                      ),
-                    ),
-                  ),
-                );
-              }),
-          ],
+
+  Future<void> showOpenCashDialog() async {
+    final controller = TextEditingController(text: '0');
+    final amount = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Buka Kas Hari Ini'),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Modal awal di laci', prefixText: 'Rp '),
         ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+          FilledButton(onPressed: () {
+            final value = int.tryParse(controller.text.trim());
+            if (value == null || value < 0) {
+              ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Masukkan nominal valid')));
+              return;
+            }
+            Navigator.pop(ctx, value);
+          }, child: const Text('Buka Kas')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (amount == null || !mounted) return;
+    try {
+      await widget.db.openCashSession(amount);
+      await refresh();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+    }
+  }
+
+  Future<void> showCloseCashDialog() async {
+    final amountController = TextEditingController();
+    final noteController = TextEditingController();
+    final amount = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Tutup Kas Hari Ini'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('Perkiraan uang fisik: ${money.format((cashSession?['opening_cash'] as int? ?? 0) + dailyCash['cash']! + dailyCash['cash_in']! - dailyCash['cash_out']!)}'),
+          const SizedBox(height: 12),
+          TextField(controller: amountController, keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Uang fisik hasil hitung', prefixText: 'Rp ')),
+          TextField(controller: noteController, decoration: const InputDecoration(labelText: 'Catatan (opsional)')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+          FilledButton(onPressed: () {
+            final value = int.tryParse(amountController.text.trim());
+            if (value == null || value < 0) {
+              ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Masukkan jumlah uang yang valid')));
+              return;
+            }
+            Navigator.pop(ctx, value);
+          }, child: const Text('Konfirmasi Tutup')),
+        ],
+      ),
+    );
+    final note = noteController.text;
+    amountController.dispose();
+    noteController.dispose();
+    if (amount == null || !mounted) return;
+    try {
+      await widget.db.closeCashSession(amount, note);
+      await refresh();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+    }
+  }
+
+  Future<void> backupDatabase() async {
+    try {
+      final data = await widget.db.exportBackup();
+      final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
+      final bytes = Uint8List.fromList(utf8.encode(jsonEncode(data)));
+      final path = await FilePicker.platform.saveFile(
+        dialogTitle: 'Simpan Backup CAJO POS',
+        fileName: 'cajo_backup_$stamp.json',
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+        bytes: bytes,
       );
+      if (path != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Backup berhasil disimpan')));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Backup gagal: $e')));
+    }
+  }
+
+  Future<void> restoreDatabase() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Pulihkan Backup?'),
+        content: const Text('Data saat ini akan diganti seluruhnya dengan data dari file backup. Pastikan file yang dipilih benar. Proses ini tidak bisa dibatalkan.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true), child: const Text('Lanjutkan')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom, allowedExtensions: ['json'],
+        withData: true, allowMultiple: false,
+      );
+      if (result == null || result.files.single.bytes == null) return;
+      final decoded = jsonDecode(utf8.decode(result.files.single.bytes!));
+      if (decoded is! Map<String, dynamic>) throw Exception('Format backup tidak dikenali');
+      await widget.db.restoreBackup(decoded);
+      cart.clear();
+      await refresh();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Data berhasil dipulihkan')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Restore gagal: $e')));
+    }
+  }
+
+
+  Widget cashManagement() => RefreshIndicator(
+    onRefresh: refresh,
+    child: ListView(padding: const EdgeInsets.all(12), children: [
+      const Text('Manajemen Kas Harian', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 4),
+      Text(DateFormat('EEEE, dd MMMM yyyy', 'id_ID').format(DateTime.now()),
+        style: const TextStyle(color: Colors.black54)),
+      const SizedBox(height: 12),
+      if (cashSession == null)
+        Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Icon(Icons.lock_open, color: green, size: 36),
+            const SizedBox(height: 8),
+            const Text('Kas Belum Dibuka', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            const Text('Masukkan modal awal uang tunai di laci sebelum mulai menerima transaksi.'),
+            const SizedBox(height: 12),
+            SizedBox(width: double.infinity, child: FilledButton.icon(
+              onPressed: showOpenCashDialog, icon: const Icon(Icons.point_of_sale),
+              label: const Text('Buka Kas Hari Ini'))),
+          ])))
+      else ...[
+        Card(color: cashSession!['closed_at'] == null ? green : Colors.blueGrey,
+          child: Padding(padding: const EdgeInsets.all(16), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(cashSession!['closed_at'] == null ? 'KAS SEDANG BERJALAN' : 'KAS SUDAH DITUTUP',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Text(money.format(cashSession!['opening_cash'] as int),
+                style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold)),
+              const Text('Modal awal', style: TextStyle(color: Colors.white70)),
+            ]))),
+        const SizedBox(height: 8),
+        Card(elevation: 0, child: Column(children: [
+          _cashSummaryTile('Penjualan Cash', dailyCash['cash']!),
+          _cashSummaryTile('Penjualan QRIS', dailyCash['qris']!),
+          _cashSummaryTile('Cash In', dailyCash['cash_in']!),
+          _cashSummaryTile('Cash Out', dailyCash['cash_out']!),
+          const Divider(height: 1),
+          _cashSummaryTile('Perkiraan Uang Fisik',
+            (cashSession!['opening_cash'] as int) + dailyCash['cash']! + dailyCash['cash_in']! - dailyCash['cash_out']!,
+            bold: true),
+        ])),
+        if (cashSession!['closed_at'] == null) ...[
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: FilledButton.icon(onPressed: () => showCashMovement('IN'),
+              icon: const Icon(Icons.add), label: const Text('Cash In'))),
+            const SizedBox(width: 8),
+            Expanded(child: FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: Colors.red.shade600),
+              onPressed: () => showCashMovement('OUT'),
+              icon: const Icon(Icons.remove), label: const Text('Cash Out'))),
+          ]),
+          const SizedBox(height: 8),
+          SizedBox(width: double.infinity, child: OutlinedButton.icon(
+            onPressed: showCloseCashDialog, icon: const Icon(Icons.lock),
+            label: const Text('Tutup Kas Hari Ini'))),
+        ] else
+          Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(14), child: Column(
+            children: [
+              _cashSummaryTile('Uang Fisik Dihitung', cashSession!['closing_cash'] as int? ?? 0),
+              _cashSummaryTile('Selisih', cashSession!['variance'] as int? ?? 0, bold: true,
+                valueColor: ((cashSession!['variance'] as int? ?? 0) == 0) ? Colors.green : Colors.red),
+              if ((cashSession!['note'] as String? ?? '').isNotEmpty)
+                Text('Catatan: ${cashSession!['note']}'),
+            ]))),
+      ],
+      const SizedBox(height: 20),
+      const Text('Backup & Restore', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 4),
+      const Text('Simpan salinan seluruh data atau pulihkan dari file backup JSON.',
+        style: TextStyle(color: Colors.black54)),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(onPressed: backupDatabase, icon: const Icon(Icons.backup),
+        label: const Text('Buat Backup Data')),
+      OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
+        onPressed: restoreDatabase, icon: const Icon(Icons.restore),
+        label: const Text('Restore dari Backup')),
+      const SizedBox(height: 20),
+      const Text('Riwayat Pergerakan Kas', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 8),
+      if (cashMovementRows.isEmpty)
+        const Card(elevation: 0, child: Padding(padding: EdgeInsets.all(16),
+          child: Text('Belum ada riwayat Cash In atau Cash Out.')))
+      else
+        ...cashMovementRows.map((item) {
+          final incoming = item['movement_type'] == 'IN';
+          final date = DateTime.tryParse(item['created_at'] as String);
+          final note = item['note'] as String? ?? '';
+          return Card(elevation: 0, child: ListTile(
+            leading: CircleAvatar(
+              backgroundColor: incoming ? Colors.green.shade100 : Colors.red.shade100,
+              child: Icon(incoming ? Icons.south_west : Icons.north_east,
+                color: incoming ? Colors.green : Colors.red)),
+            title: Text('${incoming ? 'Cash In' : 'Cash Out'} • ${item['category']}'),
+            subtitle: Text('${date == null ? '-' : DateFormat('dd/MM/yyyy HH:mm').format(date)}${note.isEmpty ? '' : '\\n$note'}'),
+            isThreeLine: note.isNotEmpty,
+            trailing: Text('${incoming ? '+' : '-'}${money.format(item['amount'] as int)}',
+              style: TextStyle(fontWeight: FontWeight.bold,
+                color: incoming ? Colors.green : Colors.red)),
+          ));
+        }),
+    ]),
+  );
+
+  Widget _cashSummaryTile(String label, int amount,
+      {bool bold = false, Color? valueColor}) => ListTile(
+    dense: true,
+    title: Text(label, style: TextStyle(fontWeight: bold ? FontWeight.bold : FontWeight.normal)),
+    trailing: Text(money.format(amount),
+      style: TextStyle(fontWeight: bold ? FontWeight.bold : FontWeight.w600, color: valueColor)),
+  );
 
   Widget menuManagement() => RefreshIndicator(
         onRefresh: refresh,
