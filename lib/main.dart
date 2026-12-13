@@ -1435,6 +1435,7 @@ class _PosHomeState extends State<PosHome> {
       final start = customReportStart ?? DateTime(now.year, now.month, now.day).subtract(Duration(days: reportDays - 1));
       final end = customReportEnd ?? DateTime(now.year, now.month, now.day);
       final all = await widget.db.reportAllSales(start, DateTime(end.year, end.month, end.day + 1));
+      final topProducts = await widget.db.reportTopProducts(start, DateTime(end.year, end.month, end.day + 1));
       final active = all.where((e) => e['status'] != 'CANCELLED').toList();
       final omzet = active.fold<int>(0, (sum, e) => sum + (e['total'] as int));
       final cash = active.where((e) => e['payment_method'] == 'CASH').fold<int>(0, (sum, e) => sum + (e['total'] as int));
@@ -1454,6 +1455,12 @@ class _PosHomeState extends State<PosHome> {
         pw.Table.fromTextArray(data: [
           ['Omzet', 'Transaksi berhasil', 'Dibatalkan', 'Cash', 'QRIS'],
           [money.format(omzet), '${active.length}', '${all.length-active.length}', money.format(cash), money.format(qris)]
+        ]),
+        pw.SizedBox(height: 16),
+        pw.Text('Produk Terlaris', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+        pw.Table.fromTextArray(data: [
+          ['Produk', 'Jumlah Terjual', 'Omzet'],
+          ...topProducts.map((item) => [item['name'] as String, '${item['qty']}', money.format(item['revenue'] as int)]),
         ]),
         pw.SizedBox(height: 16),
         pw.Table.fromTextArray(data: data, headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold), cellStyle: const pw.TextStyle(fontSize: 8)),
@@ -1580,7 +1587,8 @@ class _PosHomeState extends State<PosHome> {
       ])));
       final bytes = await doc.save();
       final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
-      await FilePicker.platform.saveFile(dialogTitle: 'Simpan Bukti Pembayaran', fileName: 'cajo_struk_${sale['id']}_$stamp.pdf', type: FileType.custom, allowedExtensions: ['pdf'], bytes: Uint8List.fromList(bytes));
+      final path = await FilePicker.platform.saveFile(dialogTitle: 'Simpan Bukti Pembayaran', fileName: 'cajo_struk_${sale['id']}_$stamp.pdf', type: FileType.custom, allowedExtensions: ['pdf'], bytes: Uint8List.fromList(bytes));
+      if (path != null && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bukti pembayaran berhasil disimpan.')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Bukti pembayaran gagal dibuat: $e')));
     }
