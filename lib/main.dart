@@ -2543,7 +2543,7 @@ class _PosHomeState extends State<PosHome> {
               child: Icon(incoming ? Icons.south_west : Icons.north_east,
                 color: incoming ? Colors.green : Colors.red)),
             title: Text('${incoming ? 'Cash In' : 'Cash Out'} • ${item['category']}'),
-            subtitle: Text('${date == null ? '-' : DateFormat('dd/MM/yyyy HH:mm').format(date)}${note.isEmpty ? '' : '\\n$note'}'),
+            subtitle: Text('${date == null ? '-' : DateFormat('dd/MM/yyyy HH:mm').format(date)}${note.isEmpty ? '' : '\n$note'}'),
             isThreeLine: note.isNotEmpty,
             trailing: Text('${incoming ? '+' : '-'}${money.format(item['amount'] as int)}',
               style: TextStyle(fontWeight: FontWeight.bold,
