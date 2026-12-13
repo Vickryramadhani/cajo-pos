@@ -2630,7 +2630,7 @@ class _PosHomeState extends State<PosHome> {
           return Card(elevation: 0, child: ListTile(
             leading: CircleAvatar(child: Icon(action == 'CLOSE' ? Icons.lock : Icons.lock_open)),
             title: Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: Text('${when == null ? '-' : DateFormat('dd/MM/yyyy HH:mm:ss').format(when)}\\n${entry['details']}'),
+            subtitle: Text('${when == null ? '-' : DateFormat('dd/MM/yyyy HH:mm:ss').format(when)}\n${entry['details']}'),
             isThreeLine: true,
           ));
         }),
