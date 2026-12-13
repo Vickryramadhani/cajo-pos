@@ -2310,20 +2310,20 @@ class _PosHomeState extends State<PosHome> {
 
 
   Future<void> showOpenCashDialog() async {
-    final controller = TextEditingController(text: '0');
+    var openingCashText = '0';
     final amount = await showDialog<int>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Buka Kas Hari Ini'),
         content: TextField(
-          controller: controller,
           keyboardType: TextInputType.number,
+          onChanged: (value) => openingCashText = value,
           decoration: const InputDecoration(labelText: 'Modal awal di laci', prefixText: 'Rp '),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
           FilledButton(onPressed: () {
-            final value = int.tryParse(controller.text.trim());
+            final value = int.tryParse(openingCashText.trim());
             if (value == null || value < 0) {
               ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Masukkan nominal valid')));
               return;
@@ -2333,7 +2333,6 @@ class _PosHomeState extends State<PosHome> {
         ],
       ),
     );
-    controller.dispose();
     if (amount == null || !mounted) return;
     try {
       await widget.db.openCashSession(amount);
@@ -2345,8 +2344,8 @@ class _PosHomeState extends State<PosHome> {
   }
 
   Future<void> showCloseCashDialog() async {
-    final amountController = TextEditingController();
-    final noteController = TextEditingController();
+    var countedCashText = '';
+    var closingNote = '';
     final amount = await showDialog<int>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -2354,14 +2353,18 @@ class _PosHomeState extends State<PosHome> {
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           Text('Perkiraan uang fisik: ${money.format((cashSession?['opening_cash'] as int? ?? 0) + dailyCash['cash']! + dailyCash['cash_in']! - dailyCash['cash_out']!)}'),
           const SizedBox(height: 12),
-          TextField(controller: amountController, keyboardType: TextInputType.number,
+          TextField(
+            keyboardType: TextInputType.number,
+            onChanged: (value) => countedCashText = value,
             decoration: const InputDecoration(labelText: 'Uang fisik hasil hitung', prefixText: 'Rp ')),
-          TextField(controller: noteController, decoration: const InputDecoration(labelText: 'Catatan (opsional)')),
+          TextField(
+            onChanged: (value) => closingNote = value,
+            decoration: const InputDecoration(labelText: 'Catatan (opsional)')),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
           FilledButton(onPressed: () {
-            final value = int.tryParse(amountController.text.trim());
+            final value = int.tryParse(countedCashText.trim());
             if (value == null || value < 0) {
               ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Masukkan jumlah uang yang valid')));
               return;
@@ -2371,9 +2374,7 @@ class _PosHomeState extends State<PosHome> {
         ],
       ),
     );
-    final note = noteController.text;
-    amountController.dispose();
-    noteController.dispose();
+    final note = closingNote;
     if (amount == null || !mounted) return;
     try {
       await widget.db.closeCashSession(amount, note);
