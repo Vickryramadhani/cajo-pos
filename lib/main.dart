@@ -1342,6 +1342,73 @@ class _PosHomeState extends State<PosHome> {
             ),
           ),
         ),
+        endDrawer: Drawer(
+          child: SafeArea(
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+                  color: green.withValues(alpha: 0.10),
+                  child: const Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 25,
+                        backgroundColor: green,
+                        child: Icon(Icons.storefront, color: Colors.white, size: 27),
+                      ),
+                      SizedBox(width: 13),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('CAJO', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+                            SizedBox(height: 3),
+                            Text('Administrator', style: TextStyle(color: Colors.black87)),
+                            SizedBox(height: 7),
+                            Row(
+                              children: [
+                                Icon(Icons.circle, size: 9, color: green),
+                                SizedBox(width: 6),
+                                Text('Mode lokal', style: TextStyle(fontSize: 12, color: green, fontWeight: FontWeight.w600)),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(18, 18, 18, 7),
+                  child: Text('OPERASIONAL', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black54, letterSpacing: 0.8)),
+                ),
+                _drawerItem(Icons.bar_chart, 'Laporan Penjualan', 'Rekap omzet dan performa penjualan', 3),
+                _drawerItem(Icons.history, 'Riwayat Stok', 'Catatan stok masuk dan keluar', 4),
+                _drawerItem(Icons.restaurant_menu, 'Manajemen Menu', 'Kelola produk dan harga', 5),
+                const Divider(height: 22),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(18, 2, 18, 7),
+                  child: Text('PENGELOLAAN', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black54, letterSpacing: 0.8)),
+                ),
+                _drawerItem(Icons.settings_outlined, 'Pengaturan aplikasi', 'Identitas toko, tampilan, dan preferensi', 7),
+                _drawerItem(Icons.admin_panel_settings_outlined, 'Pengguna & keamanan', 'PIN, akun, dan hak akses', 8),
+                _drawerItem(Icons.backup_outlined, 'Backup & pemulihan', 'Backup dan restore data CAJO', 9),
+                _drawerItem(Icons.assignment_outlined, 'Riwayat aktivitas', 'Catatan aktivitas yang tersedia', 10),
+                _drawerItem(Icons.store_outlined, 'Informasi toko', 'Profil dan informasi CAJO', 11),
+                _drawerItem(Icons.info_outline, 'Tentang CAJO', 'Versi dan informasi aplikasi', 12),
+                const Divider(height: 22),
+                ListTile(
+                  leading: const Icon(Icons.logout, color: Colors.red),
+                  title: const Text('Keluar dari akun', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600)),
+                  subtitle: const Text('Login akun belum diaktifkan'),
+                  enabled: false,
+                ),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
+        ),
         body: tab == 0
             ? cashier()
             : tab == 1
@@ -1354,7 +1421,19 @@ class _PosHomeState extends State<PosHome> {
                             ? stockHistory()
                             : tab == 5
                                 ? menuManagement()
-                                : cashManagement(),
+                                : tab == 6
+                                    ? cashManagement()
+                                    : tab == 7
+                                        ? appSettingsPage()
+                                        : tab == 8
+                                            ? securitySettingsPage()
+                                            : tab == 9
+                                                ? backupRestorePage()
+                                                : tab == 10
+                                                    ? activityHistoryPage()
+                                                    : tab == 11
+                                                        ? storeInformationPage()
+                                                        : aboutPage(),
         bottomNavigationBar: tab == 0 || tab == 1 || tab == 2 || tab == 6
             ? NavigationBar(
                 selectedIndex: tab == 6 ? 3 : tab,
@@ -1365,25 +1444,293 @@ class _PosHomeState extends State<PosHome> {
                   if (nextTab == 6) refresh();
                 },
                 destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.point_of_sale),
-                    label: 'Kasir',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.inventory_2),
-                    label: 'Stok',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.receipt_long),
-                    label: 'Transaksi',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.account_balance_wallet),
-                    label: 'Kas',
-                  ),
+                  NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Kasir'),
+                  NavigationDestination(icon: Icon(Icons.inventory_2), label: 'Stok'),
+                  NavigationDestination(icon: Icon(Icons.receipt_long), label: 'Transaksi'),
+                  NavigationDestination(icon: Icon(Icons.account_balance_wallet), label: 'Kas'),
                 ],
               )
             : null,
+
+      );
+
+
+  Widget _drawerItem(IconData icon, String title, String subtitle, int destination) =>
+      ListTile(
+        leading: Icon(icon, color: green),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: Text(subtitle, style: const TextStyle(fontSize: 11)),
+        selected: tab == destination,
+        onTap: () {
+          Navigator.pop(context);
+          setState(() => tab = destination);
+          if (destination == 3) refreshReport();
+          if (destination == 9 || destination == 10) refresh();
+        },
+      );
+
+  Widget _settingsPage({
+    required IconData icon,
+    required String title,
+    required String description,
+    required List<Widget> children,
+  }) =>
+      ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'Kembali ke Kasir',
+                onPressed: () => setState(() => tab = 0),
+                icon: const Icon(Icons.arrow_back),
+              ),
+              const SizedBox(width: 4),
+              Expanded(child: Text(title, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold))),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Text(description, style: const TextStyle(color: Colors.black54)),
+          const SizedBox(height: 16),
+          ...children,
+        ],
+      );
+
+  Widget appSettingsPage() => _settingsPage(
+        icon: Icons.settings,
+        title: 'Pengaturan aplikasi',
+        description: 'Pengaturan dasar aplikasi CAJO POS.',
+        children: const [
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.palette_outlined),
+              title: Text('Tampilan aplikasi'),
+              subtitle: Text('Tema dan kustomisasi tampilan belum tersedia.'),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.tune),
+              title: Text('Preferensi aplikasi'),
+              subtitle: Text('Pengaturan preferensi akan ditambahkan pada tahap berikutnya.'),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.info_outline),
+              title: Text('Status penyimpanan'),
+              subtitle: Text('Data CAJO saat ini disimpan secara lokal di perangkat ini.'),
+            ),
+          ),
+        ],
+      );
+
+  Widget securitySettingsPage() => _settingsPage(
+        icon: Icons.admin_panel_settings,
+        title: 'Pengguna & keamanan',
+        description: 'Pengelolaan akun dan perlindungan akses aplikasi.',
+        children: const [
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.person_outline),
+              title: Text('Administrator'),
+              subtitle: Text('Profil administrator belum terhubung dengan sistem login.'),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.pin_outlined),
+              title: Text('PIN masuk'),
+              subtitle: Text('Login PIN dan pengaturan hak akses belum diaktifkan.'),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.lock_outline),
+              title: Text('Keamanan data'),
+              subtitle: Text('Jangan bagikan perangkat kasir kepada pihak yang tidak berwenang. Buat backup secara berkala.'),
+            ),
+          ),
+        ],
+      );
+
+  Widget backupRestorePage() => _settingsPage(
+        icon: Icons.backup,
+        title: 'Backup & pemulihan',
+        description: 'Simpan salinan data atau pulihkan CAJO dari file backup JSON.',
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.backup, color: green),
+                      SizedBox(width: 9),
+                      Text('Backup data', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                  const SizedBox(height: 7),
+                  const Text('Ekspor produk, transaksi, stok, dan data kas ke file JSON. Simpan file di tempat yang aman.'),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: backupDatabase,
+                      icon: const Icon(Icons.download),
+                      label: const Text('Buat Backup Sekarang'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.restore, color: Colors.deepOrange),
+                      SizedBox(width: 9),
+                      Text('Pemulihan data', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                  const SizedBox(height: 7),
+                  const Text('Restore akan mengganti data yang ada di perangkat dengan isi file backup yang dipilih.'),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: restoreDatabase,
+                      icon: const Icon(Icons.upload_file),
+                      label: const Text('Restore dari File Backup'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.cloud_off_outlined),
+              title: const Text('Backup otomatis / cloud'),
+              subtitle: const Text('Penjadwalan otomatis dan sinkronisasi Google Drive belum diaktifkan.'),
+            ),
+          ),
+        ],
+      );
+
+  Widget activityHistoryPage() => _settingsPage(
+        icon: Icons.assignment,
+        title: 'Riwayat aktivitas',
+        description: 'Riwayat perubahan sesi kas yang sudah tercatat di perangkat.',
+        children: [
+          if (cashSessionHistoryRows.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('Belum ada aktivitas sesi kas yang tercatat.'),
+              ),
+            )
+          else
+            ...cashSessionHistoryRows.map((entry) {
+              final when = DateTime.tryParse(entry['created_at'] as String);
+              final action = entry['action'] as String;
+              final label = action == 'OPEN'
+                  ? 'Kas dibuka'
+                  : action == 'REOPEN'
+                      ? 'Kas dibuka kembali'
+                      : 'Kas ditutup';
+              return Card(
+                child: ListTile(
+                  leading: CircleAvatar(
+                    child: Icon(action == 'CLOSE' ? Icons.lock : Icons.lock_open),
+                  ),
+                  title: Text(label),
+                  subtitle: Text(
+                    '${when == null ? '-' : DateFormat('dd/MM/yyyy HH:mm:ss').format(when)}\n${entry['details']}',
+                  ),
+                  isThreeLine: true,
+                ),
+              );
+            }),
+          const Card(
+            child: ListTile(
+              leading: Icon(Icons.info_outline),
+              title: Text('Catatan'),
+              subtitle: Text('Log login, perubahan harga, pembatalan transaksi, dan aktivitas pengguna lainnya belum tercatat dalam audit log terpusat.'),
+            ),
+          ),
+        ],
+      );
+
+  Widget storeInformationPage() => _settingsPage(
+        icon: Icons.store,
+        title: 'Informasi toko',
+        description: 'Identitas toko yang digunakan pada aplikasi CAJO POS.',
+        children: const [
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.storefront, color: green),
+              title: Text('Nama toko'),
+              subtitle: Text('CAJO'),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.location_on_outlined),
+              title: Text('Alamat toko'),
+              subtitle: Text('Belum diatur'),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.phone_outlined),
+              title: Text('Nomor telepon'),
+              subtitle: Text('Belum diatur'),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.edit_note),
+              title: Text('Edit informasi toko'),
+              subtitle: Text('Form identitas toko belum diaktifkan.'),
+            ),
+          ),
+        ],
+      );
+
+  Widget aboutPage() => _settingsPage(
+        icon: Icons.info_outline,
+        title: 'Tentang CAJO',
+        description: 'Informasi aplikasi kasir CAJO POS.',
+        children: const [
+          Card(
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: green,
+                child: Icon(Icons.storefront, color: Colors.white),
+              ),
+              title: Text('CAJO POS'),
+              subtitle: Text('Aplikasi kasir offline untuk pengelolaan penjualan, stok, transaksi, dan kas.'),
+            ),
+          ),
+          const ListTile(
+            leading: Icon(Icons.phone_android),
+            title: Text('Platform'),
+            subtitle: Text('Android'),
+          ),
+          const ListTile(
+            leading: Icon(Icons.storage_outlined),
+            title: Text('Penyimpanan'),
+            subtitle: Text('Database lokal pada perangkat kasir.'),
+          ),
+        ],
       );
 
   Widget cashier() {
