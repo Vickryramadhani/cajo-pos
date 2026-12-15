@@ -1,4 +1,15 @@
-import 'dart:convert';
+import 'dar
+        await db.execute('''
+          CREATE TABLE store_profile(
+            id INTEGER PRIMARY KEY CHECK(id = 1),
+            name TEXT NOT NULL DEFAULT 'CAJO',
+            address TEXT NOT NULL DEFAULT '',
+            phone TEXT NOT NULL DEFAULT '',
+            updated_at TEXT
+          )
+        ''');
+        await db.insert('store_profile', {'id': 1, 'name': 'CAJO'});
+t:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -48,7 +59,7 @@ class CajoDatabase {
 
     final db = await openDatabase(
       path,
-      version: 6,
+      version: 7,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE products(
@@ -213,6 +224,18 @@ class CajoDatabase {
               created_at TEXT NOT NULL
             )
           ''');
+        }
+        if (oldVersion < 7) {
+          await db.execute('''
+            CREATE TABLE store_profile(
+              id INTEGER PRIMARY KEY CHECK(id = 1),
+              name TEXT NOT NULL DEFAULT 'CAJO',
+              address TEXT NOT NULL DEFAULT '',
+              phone TEXT NOT NULL DEFAULT '',
+              updated_at TEXT
+            )
+          ''');
+          await db.insert('store_profile', {'id': 1, 'name': 'CAJO'});
         }
       },
     );
@@ -492,8 +515,34 @@ Future<void> deleteProduct(int id) async {
     });
   }
 
+  Future<Map<String, Object?>> storeProfile() async {
+    final rows = await db.query('store_profile', where: 'id = ?', whereArgs: [1], limit: 1);
+    return rows.isEmpty
+        ? {'id': 1, 'name': 'CAJO', 'address': '', 'phone': ''}
+        : rows.first;
+  }
+
+  Future<void> saveStoreProfile({
+    required String name,
+    required String address,
+    required String phone,
+  }) async {
+    if (name.trim().isEmpty) throw Exception('Nama toko wajib diisi');
+    await db.insert(
+      'store_profile',
+      {
+        'id': 1,
+        'name': name.trim(),
+        'address': address.trim(),
+        'phone': phone.trim(),
+        'updated_at': DateTime.now().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
   Future<Map<String, Object?>> exportBackup() async {
-    const names = ['products', 'sales', 'sale_items', 'stock_movements', 'cash_movements', 'cash_sessions', 'cash_session_history'];
+    const names = ['products', 'sales', 'sale_items', 'stock_movements', 'cash_movements', 'cash_sessions', 'cash_session_history', 'store_profile'];
     final tables = await db.transaction((txn) async {
       final snapshot = <String, dynamic>{};
       for (final name in names) {
@@ -523,6 +572,10 @@ Future<void> deleteProduct(int id) async {
       }
     }
     final historyRows = tables['cash_session_history'] ?? <dynamic>[];
+    final profileRows = tables['store_profile'] ?? <dynamic>[];
+    if (profileRows is! List || profileRows.any((row) => row is! Map)) {
+      throw Exception('Data informasi toko tidak valid');
+    }
     if (historyRows is! List || historyRows.any((row) => row is! Map)) {
       throw Exception('Data riwayat sesi kas tidak valid');
     }
@@ -531,6 +584,7 @@ Future<void> deleteProduct(int id) async {
       await txn.delete('stock_movements');
       await txn.delete('cash_movements');
       await txn.delete('cash_session_history');
+      await txn.delete('store_profile');
       await txn.delete('cash_sessions');
       await txn.delete('sales');
       await txn.delete('products');
@@ -543,6 +597,13 @@ Future<void> deleteProduct(int id) async {
       for (final row in historyRows) {
         await txn.insert('cash_session_history', Map<String, Object?>.from(row as Map),
             conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      for (final row in profileRows) {
+        await txn.insert('store_profile', Map<String, Object?>.from(row as Map),
+            conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      if (profileRows.isEmpty) {
+        await txn.insert('store_profile', {'id': 1, 'name': 'CAJO'}, conflictAlgorithm: ConflictAlgorithm.replace);
       }
     });
   }
@@ -833,6 +894,91 @@ Future<void> deleteProduct(int id) async {
   }
 }
 
+class _StoreInformationForm extends StatefulWidget {
+  const _StoreInformationForm({
+    required this.initialName,
+    required this.initialAddress,
+    required this.initialPhone,
+    required this.onSave,
+  });
+  final String initialName;
+  final String initialAddress;
+  final String initialPhone;
+  final Future<void> Function(String, String, String) onSave;
+
+  @override
+  State<_StoreInformationForm> createState() => _StoreInformationFormState();
+}
+
+class _StoreInformationFormState extends State<_StoreInformationForm> {
+  late final TextEditingController nameController;
+  late final TextEditingController addressController;
+  late final TextEditingController phoneController;
+  bool saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    nameController = TextEditingController(text: widget.initialName);
+    addressController = TextEditingController(text: widget.initialAddress);
+    phoneController = TextEditingController(text: widget.initialPhone);
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    addressController.dispose();
+    phoneController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Profil toko', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              const SizedBox(height: 14),
+              TextField(
+                controller: nameController,
+                decoration: const InputDecoration(labelText: 'Nama toko', border: OutlineInputBorder(), prefixIcon: Icon(Icons.storefront)),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: addressController,
+                maxLines: 2,
+                decoration: const InputDecoration(labelText: 'Alamat toko', border: OutlineInputBorder(), prefixIcon: Icon(Icons.location_on_outlined)),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: phoneController,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Nomor telepon', border: OutlineInputBorder(), prefixIcon: Icon(Icons.phone_outlined)),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: saving ? null : () async {
+                    setState(() => saving = true);
+                    try {
+                      await widget.onSave(nameController.text, addressController.text, phoneController.text);
+                    } finally {
+                      if (mounted) setState(() => saving = false);
+                    }
+                  },
+                  icon: const Icon(Icons.save_outlined),
+                  label: Text(saving ? 'Menyimpan...' : 'Simpan Informasi Toko'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
 class CartLine {
   CartLine(
       {required this.id,
@@ -865,6 +1011,8 @@ class _PosHomeState extends State<PosHome> {
   final List<CartLine> cart = [];
   String category = 'Semua';
   String search = '';
+  Map<String, Object?> storeInfo = {'name': 'CAJO', 'address': '', 'phone': ''};
+  bool cartSheetOpen = false;
 
   int reportDays = 7;
   List<Map<String, Object?>> reportSalesData = [];
@@ -889,6 +1037,7 @@ class _PosHomeState extends State<PosHome> {
     final session = await widget.db.todayCashSession();
     final sessionHistory = await widget.db.cashSessionHistory();
     final summary = await widget.db.todayCashSummary();
+    final profile = await widget.db.storeProfile();
 
     if (mounted) {
       setState(() {
@@ -899,6 +1048,7 @@ class _PosHomeState extends State<PosHome> {
         cashSession = session;
         cashSessionHistoryRows = sessionHistory;
         dailyCash = summary;
+        storeInfo = profile;
       });
       if (tab == 3) {
         await refreshReport();
@@ -958,6 +1108,7 @@ class _PosHomeState extends State<PosHome> {
             name: product['name'] as String,
             price: product['price'] as int));
       }
+      cartSheetOpen = false;
     });
   }
 
@@ -1285,12 +1436,6 @@ class _PosHomeState extends State<PosHome> {
                 _drawerItem(Icons.store_outlined, 'Informasi toko', 'Profil dan informasi CAJO', 11),
                 _drawerItem(Icons.info_outline, 'Tentang CAJO', 'Versi dan informasi aplikasi', 12),
                 const Divider(height: 22),
-                ListTile(
-                  leading: const Icon(Icons.logout, color: Colors.red),
-                  title: const Text('Keluar dari akun', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600)),
-                  subtitle: const Text('Login akun belum diaktifkan'),
-                  enabled: false,
-                ),
                 const SizedBox(height: 12),
               ],
             ),
@@ -1559,35 +1704,29 @@ class _PosHomeState extends State<PosHome> {
   Widget storeInformationPage() => _settingsPage(
         icon: Icons.store,
         title: 'Informasi toko',
-        description: 'Identitas toko yang digunakan pada aplikasi CAJO POS.',
-        children: const [
-          Card(
-            child: ListTile(
-              leading: Icon(Icons.storefront, color: green),
-              title: Text('Nama toko'),
-              subtitle: Text('CAJO'),
-            ),
-          ),
-          Card(
-            child: ListTile(
-              leading: Icon(Icons.location_on_outlined),
-              title: Text('Alamat toko'),
-              subtitle: Text('Belum diatur'),
-            ),
-          ),
-          Card(
-            child: ListTile(
-              leading: Icon(Icons.phone_outlined),
-              title: Text('Nomor telepon'),
-              subtitle: Text('Belum diatur'),
-            ),
-          ),
-          Card(
-            child: ListTile(
-              leading: Icon(Icons.edit_note),
-              title: Text('Edit informasi toko'),
-              subtitle: Text('Form identitas toko belum diaktifkan.'),
-            ),
+        description: 'Isi identitas toko CAJO. Informasi ini disimpan di perangkat kasir.',
+        children: [
+          _StoreInformationForm(
+            initialName: (storeInfo['name'] as String?) ?? 'CAJO',
+            initialAddress: (storeInfo['address'] as String?) ?? '',
+            initialPhone: (storeInfo['phone'] as String?) ?? '',
+            onSave: (name, address, phone) async {
+              try {
+                await widget.db.saveStoreProfile(name: name, address: address, phone: phone);
+                await refresh();
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Informasi toko berhasil disimpan')),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Gagal menyimpan: $e')),
+                  );
+                }
+              }
+            },
           ),
         ],
       );
@@ -1696,71 +1835,132 @@ class _PosHomeState extends State<PosHome> {
         )),
       ]);
       final cartPane = Container(
-          width: wide ? 330 : double.infinity,
-          decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border(left: BorderSide(color: Colors.grey.shade200))),
-          child: Column(children: [
-            const ListTile(
-                title: Text('Keranjang',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-                leading: Icon(Icons.shopping_cart)),
+        width: wide ? 330 : double.infinity,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border(left: BorderSide(color: Colors.grey.shade200)),
+        ),
+        child: Column(
+          children: [
+            ListTile(
+              dense: true,
+              visualDensity: VisualDensity.compact,
+              title: const Text('Keranjang', style: TextStyle(fontWeight: FontWeight.bold)),
+              leading: const Icon(Icons.shopping_cart, size: 20),
+              trailing: IconButton(
+                tooltip: 'Tutup keranjang',
+                onPressed: () => setState(() => cartSheetOpen = false),
+                icon: const Icon(Icons.close),
+              ),
+            ),
             Expanded(
-                child: cart.isEmpty
-                    ? const Center(child: Text('Belum ada produk dipilih'))
-                    : ListView(
-                        children: cart
-                            .map((line) => ListTile(
-                                  title: Text(line.name),
-                                  subtitle: Text(money.format(line.subtotal)),
-                                  trailing: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        IconButton(
-                                            onPressed: () =>
-                                                changeQty(line, -1),
-                                            icon: const Icon(
-                                                Icons.remove_circle_outline)),
-                                        Text('${line.qty}'),
-                                        IconButton(
-                                            onPressed: () => changeQty(line, 1),
-                                            icon: const Icon(
-                                                Icons.add_circle_outline)),
-                                      ]),
-                                ))
-                            .toList())),
+              child: ListView(
+                children: cart.map((line) => ListTile(
+                  dense: true,
+                  title: Text(line.name),
+                  subtitle: Text(money.format(line.subtotal)),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(onPressed: () => changeQty(line, -1), icon: const Icon(Icons.remove_circle_outline)),
+                      Text('${line.qty}'),
+                      IconButton(onPressed: () => changeQty(line, 1), icon: const Icon(Icons.add_circle_outline)),
+                    ],
+                  ),
+                )).toList(),
+              ),
+            ),
             const Divider(height: 1),
             Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(children: [
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                children: [
                   Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text('Total',
-                            style: TextStyle(fontWeight: FontWeight.bold)),
-                        Text(money.format(total),
-                            style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: green))
-                      ]),
-                  const SizedBox(height: 12),
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Total', style: TextStyle(fontWeight: FontWeight.bold)),
+                      Text(money.format(total), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: green)),
+                    ],
+                  ),
+                  const SizedBox(height: 9),
                   SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                          onPressed: cart.isEmpty ? null : pay,
-                          style: FilledButton.styleFrom(
-                              backgroundColor: green,
-                              padding: const EdgeInsets.all(16)),
-                          child: const Text('BAYAR TUNAI'))),
-                ])),
-          ]));
-      return wide
-          ? Row(children: [Expanded(child: productPane), cartPane])
-          : Column(children: [
-              Expanded(flex: 6, child: productPane),
-              SizedBox(height: 300, child: cartPane)
-            ]);
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: cart.isEmpty ? null : pay,
+                      style: FilledButton.styleFrom(backgroundColor: green, padding: const EdgeInsets.symmetric(vertical: 13)),
+                      child: const Text('LANJUT PEMBAYARAN'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+      if (wide) {
+        return Row(
+          children: [
+            Expanded(child: productPane),
+            if (cart.isNotEmpty) cartPane,
+          ],
+        );
+      }
+      return Stack(
+        children: [
+          Positioned.fill(child: productPane),
+          if (cart.isNotEmpty && !cartSheetOpen)
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 12,
+              child: Material(
+                elevation: 8,
+                borderRadius: BorderRadius.circular(16),
+                color: Colors.white,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => setState(() => cartSheetOpen = true),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.shopping_bag_outlined, color: green),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text('${cart.fold<int>(0, (sum, item) => sum + item.qty)} item dalam keranjang', style: const TextStyle(fontWeight: FontWeight.w600)),
+                              Text(money.format(total), style: const TextStyle(color: green, fontWeight: FontWeight.bold)),
+                            ],
+                          ),
+                        ),
+                        const Text('LIHAT', style: TextStyle(color: green, fontWeight: FontWeight.bold)),
+                        const SizedBox(width: 4),
+                        const Icon(Icons.keyboard_arrow_up, color: green),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (cart.isNotEmpty && cartSheetOpen)
+            Positioned.fill(
+              child: ColoredBox(
+                color: Colors.black26,
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: SizedBox(
+                    height: MediaQuery.of(context).size.height * 0.58,
+                    child: cartPane,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+
     });
   }
 
