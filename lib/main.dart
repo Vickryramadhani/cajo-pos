@@ -1220,7 +1220,127 @@ class _PosHomeState extends State<PosHome> {
                 icon: const Icon(Icons.search),
               ),
             IconButton(onPressed: refresh, icon: const Icon(Icons.refresh)),
+            Builder(
+              builder: (context) => IconButton(
+                tooltip: 'Menu lainnya',
+                icon: const Icon(Icons.menu),
+                onPressed: () => Scaffold.of(context).openEndDrawer(),
+              ),
+            ),
           ],
+        ),
+        endDrawer: Drawer(
+          child: SafeArea(
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 20, 20, 16),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: green,
+                        child: Icon(Icons.restaurant, color: Colors.white),
+                      ),
+                      SizedBox(width: 12),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'CAJO POS',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            'Menu lainnya',
+                            style: TextStyle(color: Colors.black54),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.bar_chart),
+                  title: const Text('Laporan Penjualan'),
+                  selected: tab == 3,
+                  onTap: () {
+                    Navigator.pop(context);
+                    setState(() => tab = 3);
+                    refreshReport();
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.history),
+                  title: const Text('Riwayat Stok'),
+                  selected: tab == 4,
+                  onTap: () {
+                    Navigator.pop(context);
+                    setState(() => tab = 4);
+                    refresh();
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.restaurant_menu),
+                  title: const Text('Manajemen Menu'),
+                  selected: tab == 5,
+                  onTap: () {
+                    Navigator.pop(context);
+                    setState(() => tab = 5);
+                    refresh();
+                  },
+                ),
+                const Divider(),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: Text(
+                    'MENU UTAMA',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black54,
+                    ),
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.point_of_sale),
+                  title: const Text('Kasir'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    setState(() => tab = 0);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.inventory_2),
+                  title: const Text('Stok'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    setState(() => tab = 1);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.receipt_long),
+                  title: const Text('Transaksi'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    setState(() => tab = 2);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.account_balance_wallet),
+                  title: const Text('Kas'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    setState(() => tab = 6);
+                    refresh();
+                  },
+                ),
+              ],
+            ),
+          ),
         ),
         body: tab == 0
             ? cashier()
@@ -1235,45 +1355,35 @@ class _PosHomeState extends State<PosHome> {
                             : tab == 5
                                 ? menuManagement()
                                 : cashManagement(),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: tab,
-          onDestinationSelected: (v) {
-            setState(() => tab = v);
-
-            if (v == 3) refreshReport();
-            if (v == 5 || v == 6) refresh();
-          },
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.point_of_sale),
-              label: 'Kasir',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.inventory_2),
-              label: 'Stok',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.receipt_long),
-              label: 'Transaksi',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.bar_chart),
-              label: 'Laporan',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.history),
-              label: 'Riwayat',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.restaurant_menu),
-              label: 'Menu',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.account_balance_wallet),
-              label: 'Kas',
-            ),
-          ],
-        ),
+        bottomNavigationBar: tab == 0 || tab == 1 || tab == 2 || tab == 6
+            ? NavigationBar(
+                selectedIndex: tab == 6 ? 3 : tab,
+                onDestinationSelected: (v) {
+                  const destinations = [0, 1, 2, 6];
+                  final nextTab = destinations[v];
+                  setState(() => tab = nextTab);
+                  if (nextTab == 6) refresh();
+                },
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.point_of_sale),
+                    label: 'Kasir',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.inventory_2),
+                    label: 'Stok',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.receipt_long),
+                    label: 'Transaksi',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.account_balance_wallet),
+                    label: 'Kas',
+                  ),
+                ],
+              )
+            : null,
       );
 
   Widget cashier() {
