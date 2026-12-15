@@ -1,15 +1,4 @@
-import 'dar
-        await db.execute('''
-          CREATE TABLE store_profile(
-            id INTEGER PRIMARY KEY CHECK(id = 1),
-            name TEXT NOT NULL DEFAULT 'CAJO',
-            address TEXT NOT NULL DEFAULT '',
-            phone TEXT NOT NULL DEFAULT '',
-            updated_at TEXT
-          )
-        ''');
-        await db.insert('store_profile', {'id': 1, 'name': 'CAJO'});
-t:convert';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
