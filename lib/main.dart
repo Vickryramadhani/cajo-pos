@@ -1114,14 +1114,17 @@ class _PosHomeState extends State<PosHome> {
   void changeQty(CartLine line, int delta) {
     final product = products.firstWhere((e) => e['id'] == line.id);
     final qty = line.qty + delta;
-    if (qty <= 0)
+    if (qty <= 0) {
       setState(() => cart.removeWhere((e) => e.id == line.id));
-    else if (qty <= (product['stock'] as int)) setState(() => line.qty = qty);
+    } else if (qty <= (product['stock'] as int)) {
+      setState(() => line.qty = qty);
+    }
   }
 
   Future<void> pay() async {
     if (cart.isEmpty) return;
     await refresh();
+    if (!mounted) return;
     if (cashSession == null || cashSession!['closed_at'] != null) {
       if (mounted) {
         setState(() => tab = 6);
@@ -1151,7 +1154,7 @@ class _PosHomeState extends State<PosHome> {
       ),
     );
 
-    if (method == null) return;
+    if (method == null || !mounted) return;
 
     int paid;
 
@@ -1185,7 +1188,7 @@ class _PosHomeState extends State<PosHome> {
                 final value = int.tryParse(cashInput);
 
                 if (value == null || value < total) {
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
                     const SnackBar(
                       content: Text('Nominal tidak valid atau kurang'),
                     ),
@@ -1416,6 +1419,12 @@ class _PosHomeState extends State<PosHome> {
                     ],
                   ),
                 ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(18, 18, 18, 7),
+                  child: Text('NAVIGASI', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black54, letterSpacing: 0.8)),
+                ),
+                _drawerItem(Icons.home_outlined, 'Menu Utama', 'Kembali ke halaman kasir', 0),
+                const Divider(height: 22),
                 const Padding(
                   padding: EdgeInsets.fromLTRB(18, 18, 18, 7),
                   child: Text('OPERASIONAL', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black54, letterSpacing: 0.8)),
@@ -1745,13 +1754,13 @@ class _PosHomeState extends State<PosHome> {
               subtitle: Text('Aplikasi kasir offline untuk pengelolaan penjualan, stok, transaksi, dan kas.'),
             ),
           ),
-          const ListTile(
-            leading: Icon(Icons.phone_android),
+          ListTile(
+            leading: const Icon(Icons.phone_android),
             title: Text('Platform'),
             subtitle: Text('Android'),
           ),
-          const ListTile(
-            leading: Icon(Icons.storage_outlined),
+          ListTile(
+            leading: const Icon(Icons.storage_outlined),
             title: Text('Penyimpanan'),
             subtitle: Text('Database lokal pada perangkat kasir.'),
           ),
@@ -1995,18 +2004,18 @@ class _PosHomeState extends State<PosHome> {
         pw.Text('CAJO POS - LAPORAN PENJUALAN', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
         pw.Text('${DateFormat('dd/MM/yyyy').format(start)} - ${DateFormat('dd/MM/yyyy').format(end)}'),
         pw.SizedBox(height: 12),
-        pw.Table.fromTextArray(data: [
+        pw.TableHelper.fromTextArray(data: [
           ['Omzet', 'Transaksi berhasil', 'Dibatalkan', 'Cash', 'QRIS'],
           [money.format(omzet), '${active.length}', '${all.length-active.length}', money.format(cash), money.format(qris)]
         ]),
         pw.SizedBox(height: 16),
         pw.Text('Produk Terlaris', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
-        pw.Table.fromTextArray(data: [
+        pw.TableHelper.fromTextArray(data: [
           ['Produk', 'Jumlah Terjual', 'Omzet'],
           ...topProducts.map((item) => [item['name'] as String, '${item['qty']}', money.format(item['revenue'] as int)]),
         ]),
         pw.SizedBox(height: 16),
-        pw.Table.fromTextArray(data: data, headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold), cellStyle: const pw.TextStyle(fontSize: 8)),
+        pw.TableHelper.fromTextArray(data: data, headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold), cellStyle: const pw.TextStyle(fontSize: 8)),
       ]));
       final bytes = await doc.save();
       final stamp = DateFormat('yyyyMMdd_HHmm').format(now);
@@ -3094,11 +3103,17 @@ class _PosHomeState extends State<PosHome> {
     try {
       await widget.db.reopenCashSession();
       await refresh();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Kas berhasil dibuka kembali.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Kas berhasil dibuka kembali.')),
+        );
+      }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+      }
     }
   }
 
@@ -3131,8 +3146,11 @@ class _PosHomeState extends State<PosHome> {
       await widget.db.openCashSession(amount);
       await refresh();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+      }
     }
   }
 
@@ -3173,8 +3191,11 @@ class _PosHomeState extends State<PosHome> {
       await widget.db.closeCashSession(amount, note);
       await refresh();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+      }
     }
   }
 
@@ -3195,8 +3216,11 @@ class _PosHomeState extends State<PosHome> {
           const SnackBar(content: Text('Backup berhasil disimpan')));
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Backup gagal: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Backup gagal: $e')),
+        );
+      }
     }
   }
 
@@ -3225,11 +3249,17 @@ class _PosHomeState extends State<PosHome> {
       await widget.db.restoreBackup(decoded);
       cart.clear();
       await refresh();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Data berhasil dipulihkan')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Data berhasil dipulihkan')),
+        );
+      }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Restore gagal: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Restore gagal: $e')),
+        );
+      }
     }
   }
 
