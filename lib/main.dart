@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -1755,12 +1755,12 @@ class _PosHomeState extends State<PosHome> {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.phone_android),
+            leading: Icon(Icons.phone_android),
             title: Text('Platform'),
             subtitle: Text('Android'),
           ),
           ListTile(
-            leading: const Icon(Icons.storage_outlined),
+            leading: Icon(Icons.storage_outlined),
             title: Text('Penyimpanan'),
             subtitle: Text('Database lokal pada perangkat kasir.'),
           ),
@@ -2487,7 +2487,7 @@ class _PosHomeState extends State<PosHome> {
                       return ListTile(
                         contentPadding: EdgeInsets.zero,
                         leading: const Icon(Icons.receipt_long, color: green),
-                        title: Text('Transaksi #${sale['id']} • $method'),
+                        title: Text('Transaksi #${sale['id']} â€¢ $method'),
                         subtitle: Text(
                           date == null
                               ? '-'
@@ -2530,7 +2530,7 @@ class _PosHomeState extends State<PosHome> {
                 child: ListTile(
                   title: Text(item['name'] as String),
                   subtitle: Text(
-                    '${item['category']} • ${money.format(item['price'] as int)}',
+                    '${item['category']} â€¢ ${money.format(item['price'] as int)}',
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -2783,7 +2783,7 @@ class _PosHomeState extends State<PosHome> {
             child: Icon(cancelled ? Icons.cancel_outlined : Icons.receipt, color: cancelled ? Colors.red : green),
           ),
           title: Text('Transaksi #${sale['id']}'),
-          subtitle: Text('${dt == null ? '-' : DateFormat('dd/MM/yyyy HH:mm').format(dt)} • ${sale['payment_method'] == 'QRIS' ? 'QRIS' : 'Cash'}${cancelled ? '\nDIBATALKAN • ${sale['cancel_reason'] ?? '-'}' : '\nKetuk untuk detail dan bukti pembayaran'}'),
+          subtitle: Text('${dt == null ? '-' : DateFormat('dd/MM/yyyy HH:mm').format(dt)} â€¢ ${sale['payment_method'] == 'QRIS' ? 'QRIS' : 'Cash'}${cancelled ? '\nDIBATALKAN â€¢ ${sale['cancel_reason'] ?? '-'}' : '\nKetuk untuk detail dan bukti pembayaran'}'),
           isThreeLine: true,
           trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(money.format(sale['total'] as int), style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -3373,7 +3373,7 @@ class _PosHomeState extends State<PosHome> {
               backgroundColor: incoming ? Colors.green.shade100 : Colors.red.shade100,
               child: Icon(incoming ? Icons.south_west : Icons.north_east,
                 color: incoming ? Colors.green : Colors.red)),
-            title: Text('${incoming ? 'Cash In' : 'Cash Out'} • ${item['category']}'),
+            title: Text('${incoming ? 'Cash In' : 'Cash Out'} â€¢ ${item['category']}'),
             subtitle: Text('${date == null ? '-' : DateFormat('dd/MM/yyyy HH:mm').format(date)}${note.isEmpty ? '' : '\n$note'}'),
             isThreeLine: note.isNotEmpty,
             trailing: Text('${incoming ? '+' : '-'}${money.format(item['amount'] as int)}',
@@ -3421,7 +3421,7 @@ class _PosHomeState extends State<PosHome> {
                 child: ListTile(
                   title: Text(item['name'] as String),
                   subtitle: Text(
-                    '${item['category']} • '
+                    '${item['category']} â€¢ '
                     '${money.format(item['price'] as int)}',
                   ),
                   trailing: PopupMenuButton<String>(
