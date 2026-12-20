@@ -48,7 +48,7 @@ class CajoDatabase {
 
     final db = await openDatabase(
       path,
-      version: 7,
+      version: 8,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE products(
@@ -144,10 +144,15 @@ class CajoDatabase {
             name TEXT NOT NULL DEFAULT 'Nama Toko',
             address TEXT NOT NULL DEFAULT '',
             phone TEXT NOT NULL DEFAULT '',
+            business_type TEXT NOT NULL DEFAULT 'Umum',
             updated_at TEXT
           )
         ''');
-        await db.insert('store_profile', {'id': 1, 'name': 'Nama Toko'});
+        await db.insert('store_profile', {
+          'id': 1,
+          'name': 'Nama Toko',
+          'business_type': 'Umum',
+        });
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 3) {
@@ -212,6 +217,9 @@ class CajoDatabase {
             )
           ''');
           await db.insert('store_profile', {'id': 1, 'name': 'Nama Toko'});
+        }
+        if (oldVersion < 8) {
+          await db.execute("ALTER TABLE store_profile ADD COLUMN business_type TEXT NOT NULL DEFAULT 'Umum'");
         }
       },
     );
@@ -1417,10 +1425,10 @@ class _PosHomeState extends State<PosHome> {
                 ),
                 _drawerItem(Icons.settings_outlined, 'Pengaturan aplikasi', 'Identitas toko, tampilan, dan preferensi', 7),
                 _drawerItem(Icons.admin_panel_settings_outlined, 'Pengguna & keamanan', 'PIN, akun, dan hak akses', 8),
-                _drawerItem(Icons.backup_outlined, 'Backup & pemulihan', 'Backup dan restore data CAJO', 9),
+                _drawerItem(Icons.backup_outlined, 'Backup & pemulihan', 'Backup dan pulihkan data toko', 9),
                 _drawerItem(Icons.assignment_outlined, 'Riwayat aktivitas', 'Catatan aktivitas yang tersedia', 10),
-                _drawerItem(Icons.store_outlined, 'Informasi toko', 'Profil dan informasi CAJO', 11),
-                _drawerItem(Icons.info_outline, 'Tentang CAJO', 'Versi dan informasi aplikasi', 12),
+                _drawerItem(Icons.store_outlined, 'Informasi toko', 'Profil usaha dan informasi kontak', 11),
+                _drawerItem(Icons.info_outline, 'Tentang CAJO POS', 'Versi dan informasi aplikasi', 12),
                 const Divider(height: 22),
                 const SizedBox(height: 12),
               ],
