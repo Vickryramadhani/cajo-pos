@@ -1363,7 +1363,7 @@ class _PosHomeState extends State<PosHome> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
           title: const Text(
-            'CAJO',
+            'CAJO POS',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           actions: [
