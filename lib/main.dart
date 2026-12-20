@@ -141,36 +141,13 @@ class CajoDatabase {
         await db.execute('''
           CREATE TABLE store_profile(
             id INTEGER PRIMARY KEY CHECK(id = 1),
-            name TEXT NOT NULL DEFAULT 'CAJO',
+            name TEXT NOT NULL DEFAULT 'Nama Toko',
             address TEXT NOT NULL DEFAULT '',
             phone TEXT NOT NULL DEFAULT '',
             updated_at TEXT
           )
         ''');
-        await db.insert('store_profile', {'id': 1, 'name': 'CAJO'});
-
-        final batch = db.batch();
-
-        final initial = [
-          ['Nasi ayam cabe ijo', 'Makanan', 'porsi', 15000, 30],
-          ['Sate ayam', 'Sate', 'pcs', 3000, 50],
-          ['Sate usus', 'Sate', 'pcs', 2000, 35],
-          ['Sate kulit', 'Sate', 'pcs', 2500, 40],
-          ['Sate telur puyuh', 'Sate', 'pcs', 3000, 25],
-          ['Sate ati ampela', 'Sate', 'pcs', 4000, 20],
-        ];
-
-        for (final item in initial) {
-          batch.insert('products', {
-            'name': item[0],
-            'category': item[1],
-            'unit': item[2],
-            'price': item[3],
-            'stock': item[4],
-          });
-        }
-
-        await batch.commit(noResult: true);
+        await db.insert('store_profile', {'id': 1, 'name': 'Nama Toko'});
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 3) {
@@ -228,13 +205,13 @@ class CajoDatabase {
           await db.execute('''
             CREATE TABLE store_profile(
               id INTEGER PRIMARY KEY CHECK(id = 1),
-              name TEXT NOT NULL DEFAULT 'CAJO',
+              name TEXT NOT NULL DEFAULT 'Nama Toko',
               address TEXT NOT NULL DEFAULT '',
               phone TEXT NOT NULL DEFAULT '',
               updated_at TEXT
             )
           ''');
-          await db.insert('store_profile', {'id': 1, 'name': 'CAJO'});
+          await db.insert('store_profile', {'id': 1, 'name': 'Nama Toko'});
         }
       },
     );
@@ -517,7 +494,7 @@ Future<void> deleteProduct(int id) async {
   Future<Map<String, Object?>> storeProfile() async {
     final rows = await db.query('store_profile', where: 'id = ?', whereArgs: [1], limit: 1);
     return rows.isEmpty
-        ? {'id': 1, 'name': 'CAJO', 'address': '', 'phone': ''}
+        ? {'id': 1, 'name': 'Nama Toko', 'address': '', 'phone': ''}
         : rows.first;
   }
 
@@ -602,7 +579,7 @@ Future<void> deleteProduct(int id) async {
             conflictAlgorithm: ConflictAlgorithm.replace);
       }
       if (profileRows.isEmpty) {
-        await txn.insert('store_profile', {'id': 1, 'name': 'CAJO'}, conflictAlgorithm: ConflictAlgorithm.replace);
+        await txn.insert('store_profile', {'id': 1, 'name': 'Nama Toko'}, conflictAlgorithm: ConflictAlgorithm.replace);
       }
     });
   }
@@ -1011,7 +988,7 @@ class _PosHomeState extends State<PosHome> {
   final List<CartLine> cart = [];
   String category = 'Semua';
   String search = '';
-  Map<String, Object?> storeInfo = {'name': 'CAJO', 'address': '', 'phone': ''};
+  Map<String, Object?> storeInfo = {'name': 'Nama Toko', 'address': '', 'phone': ''};
   bool cartSheetOpen = false;
 
   int reportDays = 7;
@@ -1235,7 +1212,7 @@ class _PosHomeState extends State<PosHome> {
               ),
               const SizedBox(height: 12),
               const Text(
-                'QRIS resmi CAJO akan ditampilkan di sini. '
+                'QRIS toko akan ditampilkan di sini. '
                 'Pastikan pelanggan sudah membayar dan kasir '
                 'sudah memverifikasi pembayaran.',
                 textAlign: TextAlign.center,
@@ -1403,7 +1380,7 @@ class _PosHomeState extends State<PosHome> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('CAJO', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+                            Text('CAJO POS', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
                             SizedBox(height: 3),
                             Text('Administrator', style: TextStyle(color: Colors.black87)),
                             SizedBox(height: 7),
@@ -1424,7 +1401,7 @@ class _PosHomeState extends State<PosHome> {
                   padding: EdgeInsets.fromLTRB(18, 18, 18, 7),
                   child: Text('NAVIGASI', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black54, letterSpacing: 0.8)),
                 ),
-                _drawerItem(Icons.home_outlined, 'Menu Utama', 'Kembali ke halaman kasir', 0),
+                _drawerItem(Icons.home_outlined, 'Beranda Kasir', 'Kembali ke halaman kasir', 0),
                 const Divider(height: 22),
                 const Padding(
                   padding: EdgeInsets.fromLTRB(18, 18, 18, 7),
@@ -1432,7 +1409,7 @@ class _PosHomeState extends State<PosHome> {
                 ),
                 _drawerItem(Icons.bar_chart, 'Laporan', 'Laporan penjualan, stok, kas, dan transaksi', 3),
                 _drawerItem(Icons.history, 'Riwayat Stok', 'Catatan stok masuk dan keluar', 4),
-                _drawerItem(Icons.restaurant_menu, 'Manajemen Menu', 'Kelola produk dan harga', 5),
+                _drawerItem(Icons.inventory_2_outlined, 'Manajemen Produk', 'Kelola produk dan harga', 5),
                 const Divider(height: 22),
                 const Padding(
                   padding: EdgeInsets.fromLTRB(18, 2, 18, 7),
@@ -1493,7 +1470,7 @@ class _PosHomeState extends State<PosHome> {
                   if (nextTab == 6) refresh();
                 },
                 destinations: const [
-                  NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Menu'),
+                  NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Kasir'),
                   NavigationDestination(icon: Icon(Icons.inventory_2), label: 'Stok'),
                   NavigationDestination(icon: Icon(Icons.receipt_long), label: 'Transaksi'),
                   NavigationDestination(icon: Icon(Icons.account_balance_wallet), label: 'Kas'),
@@ -2131,7 +2108,7 @@ class _PosHomeState extends State<PosHome> {
       final dt = DateTime.tryParse(sale['created_at'] as String);
       final doc = pw.Document();
       doc.addPage(pw.Page(pageFormat: const PdfPageFormat(230, 420, marginAll: 14), build: (ctx) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-        pw.Center(child: pw.Text('CAJO', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold))),
+        pw.Center(child: pw.Text((storeInfo['name'] as String?)?.trim().isNotEmpty == true ? storeInfo['name'] as String : 'Nama Toko', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold))),
         pw.Center(child: pw.Text('BUKTI PEMBAYARAN')),
         pw.SizedBox(height: 8),
         pw.Text('No: #${sale['id']}'),
@@ -3179,7 +3156,7 @@ class _PosHomeState extends State<PosHome> {
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(isEdit ? 'Edit Menu' : 'Tambah Menu'),
+        title: Text(isEdit ? 'Edit Produk' : 'Tambah Produk'),
         content: Form(
           key: formKey,
           child: SingleChildScrollView(
@@ -3188,9 +3165,9 @@ class _PosHomeState extends State<PosHome> {
               children: [
                 TextFormField(
                   controller: nameController,
-                  decoration: const InputDecoration(labelText: 'Nama Menu'),
+                  decoration: const InputDecoration(labelText: 'Nama Produk'),
                   validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Nama menu wajib diisi'
+                      ? 'Nama produk wajib diisi'
                       : null,
                 ),
                 TextFormField(
@@ -3281,7 +3258,7 @@ class _PosHomeState extends State<PosHome> {
     final isIncoming = type == 'IN';
     final categories = isIncoming
         ? ['Penambahan Modal', 'Setoran', 'Pengembalian', 'Lainnya']
-        : ['Belanja Bahan', 'Operasional', 'Pribadi', 'Lainnya'];
+        : ['Pembelian Barang', 'Operasional', 'Pribadi', 'Lainnya'];
     String selectedCategory = categories.first;
     String amountText = '';
     String noteText = '';
@@ -3326,7 +3303,7 @@ class _PosHomeState extends State<PosHome> {
                   maxLines: 2,
                   decoration: const InputDecoration(
                     labelText: 'Keterangan (opsional)',
-                    hintText: 'Contoh: beli bahan baku',
+                    hintText: 'Contoh: pembelian barang',
                   ),
                   onChanged: (value) {
                     noteText = value;
@@ -3705,7 +3682,7 @@ class _PosHomeState extends State<PosHome> {
           padding: const EdgeInsets.all(12),
           children: [
             const Text(
-              'Kelola Menu',
+              'Kelola Produk',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
@@ -3720,7 +3697,7 @@ class _PosHomeState extends State<PosHome> {
             FilledButton.icon(
               onPressed: () => showProductForm(),
               icon: const Icon(Icons.add),
-              label: const Text('Tambah Menu'),
+              label: const Text('Tambah Produk'),
             ),
             const SizedBox(height: 12),
             ...products.map(
@@ -3739,9 +3716,9 @@ class _PosHomeState extends State<PosHome> {
       final confirm = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('Nonaktifkan Menu?'),
+          title: const Text('Nonaktifkan Produk?'),
           content: Text(
-            'Menu "${item['name']}" tidak akan muncul lagi di Kasir. '
+            'Produk "${item['name']}" tidak akan muncul lagi di Kasir. '
             'Riwayat transaksi tetap aman.',
           ),
           actions: [
@@ -3769,11 +3746,11 @@ class _PosHomeState extends State<PosHome> {
   itemBuilder: (context) => const [
     PopupMenuItem(
       value: 'edit',
-      child: Text('Edit Menu'),
+      child: Text('Edit Produk'),
     ),
     PopupMenuItem(
       value: 'delete',
-      child: Text('Nonaktifkan Menu'),
+      child: Text('Nonaktifkan Produk'),
     ),
   ],
 ),
