@@ -1000,6 +1000,7 @@ class PosHome extends StatefulWidget {
 
 class _PosHomeState extends State<PosHome> {
   int tab = 0;
+  int reportSection = -1;
   List<Map<String, Object?>> products = [];
   List<Map<String, Object?>> sales = [];
   List<Map<String, Object?>> stockMovements = [];
@@ -1429,7 +1430,7 @@ class _PosHomeState extends State<PosHome> {
                   padding: EdgeInsets.fromLTRB(18, 18, 18, 7),
                   child: Text('OPERASIONAL', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black54, letterSpacing: 0.8)),
                 ),
-                _drawerItem(Icons.bar_chart, 'Laporan Penjualan', 'Rekap omzet dan performa penjualan', 3),
+                _drawerItem(Icons.bar_chart, 'Laporan', 'Laporan penjualan, stok, kas, dan transaksi', 3),
                 _drawerItem(Icons.history, 'Riwayat Stok', 'Catatan stok masuk dan keluar', 4),
                 _drawerItem(Icons.restaurant_menu, 'Manajemen Menu', 'Kelola produk dan harga', 5),
                 const Divider(height: 22),
@@ -1456,7 +1457,15 @@ class _PosHomeState extends State<PosHome> {
                 : tab == 2
                     ? history()
                     : tab == 3
-                        ? reportDashboard()
+                        ? reportSection == -1
+                            ? reportHub()
+                            : reportSection == 0
+                                ? reportDashboard()
+                                : reportSection == 1
+                                    ? stockReportPage()
+                                    : reportSection == 2
+                                        ? cashMovementReportPage()
+                                        : transactionReportPage()
                         : tab == 4
                             ? stockHistory()
                             : tab == 5
@@ -1484,7 +1493,7 @@ class _PosHomeState extends State<PosHome> {
                   if (nextTab == 6) refresh();
                 },
                 destinations: const [
-                  NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Kasir'),
+                  NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Menu'),
                   NavigationDestination(icon: Icon(Icons.inventory_2), label: 'Stok'),
                   NavigationDestination(icon: Icon(Icons.receipt_long), label: 'Transaksi'),
                   NavigationDestination(icon: Icon(Icons.account_balance_wallet), label: 'Kas'),
@@ -1503,7 +1512,10 @@ class _PosHomeState extends State<PosHome> {
         selected: tab == destination,
         onTap: () {
           Navigator.pop(context);
-          setState(() => tab = destination);
+          setState(() {
+            tab = destination;
+            if (destination == 3) reportSection = -1;
+          });
           if (destination == 3) refreshReport();
           if (destination == 9 || destination == 10) refresh();
         },
@@ -2146,6 +2158,304 @@ class _PosHomeState extends State<PosHome> {
     }
   }
 
+
+  Widget _reportPageHeader(String title) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: 'Kembali ke daftar laporan',
+              onPressed: () => setState(() => reportSection = -1),
+              icon: const Icon(Icons.arrow_back),
+            ),
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Widget _reportOption(
+    IconData icon,
+    String title,
+    String subtitle,
+    int section,
+  ) =>
+      Card(
+        elevation: 0,
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+          leading: CircleAvatar(
+            backgroundColor: const Color(0xFFE6F3E3),
+            child: Icon(icon, color: green),
+          ),
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(subtitle),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () {
+            setState(() => reportSection = section);
+            if (section == 0) refreshReport();
+          },
+        ),
+      );
+
+  Widget reportHub() => ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text(
+            'Laporan',
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 5),
+          const Text(
+            'Pilih jenis laporan yang ingin dilihat.',
+            style: TextStyle(color: Colors.black54),
+          ),
+          const SizedBox(height: 16),
+          _reportOption(Icons.point_of_sale, 'Laporan Penjualan',
+              'Omzet, jumlah transaksi, dan performa penjualan.', 0),
+          _reportOption(Icons.inventory_2_outlined, 'Laporan Stok',
+              'Posisi stok produk dan riwayat perubahannya.', 1),
+          _reportOption(Icons.account_balance_wallet_outlined,
+              'Laporan Cash In & Cash Out',
+              'Ringkasan uang masuk dan uang keluar.', 2),
+          _reportOption(Icons.receipt_long_outlined, 'Laporan Transaksi',
+              'Daftar transaksi terbaru beserta status pembayaran.', 3),
+        ],
+      );
+
+  Widget stockReportPage() {
+    final totalStock = products.fold<int>(
+      0,
+      (sum, item) => sum + (item['stock'] as int),
+    );
+    return RefreshIndicator(
+      onRefresh: refresh,
+      child: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          _reportPageHeader('Laporan Stok'),
+          Row(
+            children: [
+              Expanded(
+                child: Card(
+                  elevation: 0,
+                  child: ListTile(
+                    title: const Text('Jumlah Produk'),
+                    subtitle: Text('${products.length} produk'),
+                    leading: const Icon(Icons.inventory_2_outlined, color: green),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Card(
+                  elevation: 0,
+                  child: ListTile(
+                    title: const Text('Total Stok'),
+                    subtitle: Text('$totalStock unit'),
+                    leading: const Icon(Icons.stacked_bar_chart, color: green),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text('Stok Produk Saat Ini',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          if (products.isEmpty)
+            const Card(child: ListTile(title: Text('Belum ada produk.')))
+          else
+            ...products.map((item) => Card(
+                  elevation: 0,
+                  child: ListTile(
+                    title: Text(item['name'] as String),
+                    subtitle: Text(item['category'] as String),
+                    trailing: Text(
+                      '${item['stock']} ${item['unit']}',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                )),
+          const SizedBox(height: 16),
+          const Text('Riwayat Perubahan Stok',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          if (stockMovements.isEmpty)
+            const Card(child: ListTile(title: Text('Belum ada perubahan stok.')))
+          else
+            ...stockMovements.take(30).map((movement) {
+              final incoming = movement['movement_type'] == 'IN';
+              final date = DateTime.tryParse(movement['created_at'] as String);
+              return Card(
+                elevation: 0,
+                child: ListTile(
+                  leading: Icon(incoming ? Icons.south_west : Icons.north_east,
+                      color: incoming ? Colors.green : Colors.red),
+                  title: Text(movement['product_name'] as String),
+                  subtitle: Text(
+                    '${date == null ? '-' : DateFormat('dd/MM/yyyy HH:mm').format(date)} · ${movement['note'] ?? '-'}',
+                  ),
+                  trailing: Text(
+                    '${incoming ? '+' : '-'}${movement['qty']}',
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: incoming ? Colors.green : Colors.red),
+                  ),
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  Widget cashMovementReportPage() {
+    final cashInTotal = cashMovementRows
+        .where((item) => item['movement_type'] == 'IN')
+        .fold<int>(0, (sum, item) => sum + (item['amount'] as int));
+    final cashOutTotal = cashMovementRows
+        .where((item) => item['movement_type'] == 'OUT')
+        .fold<int>(0, (sum, item) => sum + (item['amount'] as int));
+    return RefreshIndicator(
+      onRefresh: refresh,
+      child: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          _reportPageHeader('Laporan Cash In & Cash Out'),
+          Row(
+            children: [
+              Expanded(
+                child: Card(
+                  elevation: 0,
+                  child: ListTile(
+                    title: const Text('Cash In'),
+                    subtitle: Text(money.format(cashInTotal)),
+                    leading: const Icon(Icons.south_west, color: Colors.green),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Card(
+                  elevation: 0,
+                  child: ListTile(
+                    title: const Text('Cash Out'),
+                    subtitle: Text(money.format(cashOutTotal)),
+                    leading: const Icon(Icons.north_east, color: Colors.red),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text('Riwayat Cash In & Cash Out',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          if (cashMovementRows.isEmpty)
+            const Card(
+                child: ListTile(
+                    title: Text('Belum ada catatan Cash In atau Cash Out.')))
+          else
+            ...cashMovementRows.map((item) {
+              final incoming = item['movement_type'] == 'IN';
+              final date = DateTime.tryParse(item['created_at'] as String);
+              final note = (item['note'] as String?) ?? '';
+              return Card(
+                elevation: 0,
+                child: ListTile(
+                  leading: Icon(incoming ? Icons.south_west : Icons.north_east,
+                      color: incoming ? Colors.green : Colors.red),
+                  title: Text(
+                      '${incoming ? 'Cash In' : 'Cash Out'} · ${item['category']}'),
+                  subtitle: Text(
+                    '${date == null ? '-' : DateFormat('dd/MM/yyyy HH:mm').format(date)}${note.isEmpty ? '' : '\n$note'}',
+                  ),
+                  isThreeLine: note.isNotEmpty,
+                  trailing: Text(
+                    '${incoming ? '+' : '-'}${money.format(item['amount'] as int)}',
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: incoming ? Colors.green : Colors.red),
+                  ),
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  Widget transactionReportPage() {
+    final completed =
+        sales.where((sale) => sale['status'] != 'CANCELLED').length;
+    final cancelled = sales.length - completed;
+    return RefreshIndicator(
+      onRefresh: refresh,
+      child: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          _reportPageHeader('Laporan Transaksi'),
+          Row(
+            children: [
+              Expanded(
+                child: Card(
+                  elevation: 0,
+                  child: ListTile(
+                    title: const Text('Berhasil'),
+                    subtitle: Text('$completed transaksi'),
+                    leading:
+                        const Icon(Icons.check_circle_outline, color: Colors.green),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Card(
+                  elevation: 0,
+                  child: ListTile(
+                    title: const Text('Dibatalkan'),
+                    subtitle: Text('$cancelled transaksi'),
+                    leading:
+                        const Icon(Icons.cancel_outlined, color: Colors.red),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text('Transaksi Terbaru',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          if (sales.isEmpty)
+            const Card(child: ListTile(title: Text('Belum ada transaksi.')))
+          else
+            ...sales.map((sale) {
+              final date = DateTime.tryParse(sale['created_at'] as String);
+              final cancelledSale = sale['status'] == 'CANCELLED';
+              return Card(
+                elevation: 0,
+                child: ListTile(
+                  onTap: () => showSaleDetail(sale),
+                  leading: Icon(
+                    cancelledSale ? Icons.cancel_outlined : Icons.receipt_long,
+                    color: cancelledSale ? Colors.red : green,
+                  ),
+                  title: Text('Transaksi #${sale['id']}'),
+                  subtitle: Text(
+                    '${date == null ? '-' : DateFormat('dd/MM/yyyy HH:mm').format(date)} · ${sale['payment_method']} · ${cancelledSale ? 'Dibatalkan' : 'Berhasil'}',
+                  ),
+                  trailing: Text(money.format(sale['total'] as int),
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
   Widget reportDashboard() {
     final totalRevenue = reportSalesData.fold<int>(
       0,
@@ -2228,10 +2538,7 @@ class _PosHomeState extends State<PosHome> {
       child: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          const Text(
-            'Dashboard Laporan Penjualan',
-            style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
-          ),
+          _reportPageHeader('Laporan Penjualan'),
           const SizedBox(height: 4),
           const Text(
             'Pantau omzet dan aktivitas penjualan CAJO.',
