@@ -844,6 +844,28 @@ Future<void> deleteProduct(int id) async {
     );
   }
 
+  Future<List<Map<String, Object?>>> reportSalesByCategory(
+    DateTime start,
+    DateTime end,
+  ) {
+    return db.rawQuery(
+      '''
+      SELECT COALESCE(NULLIF(TRIM(products.category), ''), 'Tanpa Kategori') AS category,
+             SUM(sale_items.qty) AS qty,
+             SUM(sale_items.subtotal) AS revenue,
+             COUNT(DISTINCT sales.id) AS transactions
+      FROM sale_items
+      INNER JOIN sales ON sales.id = sale_items.sale_id
+      LEFT JOIN products ON products.id = sale_items.product_id
+      WHERE sales.created_at >= ? AND sales.created_at < ?
+        AND sales.status = 'ACTIVE'
+      GROUP BY COALESCE(NULLIF(TRIM(products.category), ''), 'Tanpa Kategori')
+      ORDER BY revenue DESC
+      ''',
+      [start.toIso8601String(), end.toIso8601String()],
+    );
+  }
+
   Future<List<Map<String, Object?>>> reportPayments(
     DateTime start,
     DateTime end,
@@ -1004,6 +1026,7 @@ class _PosHomeState extends State<PosHome> {
   List<Map<String, Object?>> reportTopData = [];
   List<Map<String, Object?>> reportPaymentData = [];
   List<Map<String, Object?>> reportDailyData = [];
+  List<Map<String, Object?>> reportCategoryData = [];
   bool reportLoading = false;
   DateTime? customReportStart;
   DateTime? customReportEnd;
@@ -1056,6 +1079,7 @@ class _PosHomeState extends State<PosHome> {
         widget.db.reportTopProducts(start, end),
         widget.db.reportPayments(start, end),
         widget.db.reportDailySales(start, end),
+        widget.db.reportSalesByCategory(start, end),
       ]);
 
       if (!mounted) return;
@@ -1064,6 +1088,7 @@ class _PosHomeState extends State<PosHome> {
         reportTopData = results[1];
         reportPaymentData = results[2];
         reportDailyData = results[3];
+        reportCategoryData = results[4];
         reportLoading = false;
       });
     } catch (_) {
@@ -2709,6 +2734,36 @@ class _PosHomeState extends State<PosHome> {
                         ),
                       );
                     }),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Card(
+            elevation: 0,
+            color: Colors.white,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Penjualan per Kategori',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  if (reportCategoryData.isEmpty)
+                    const Text('Belum ada penjualan berdasarkan kategori pada periode ini.')
+                  else
+                    ...reportCategoryData.map((item) => ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(item['category'] as String),
+                      subtitle: Text('${item['qty']} item · ${item['transactions']} transaksi'),
+                      trailing: Text(
+                        money.format(item['revenue'] as int),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    )),
                 ],
               ),
             ),
