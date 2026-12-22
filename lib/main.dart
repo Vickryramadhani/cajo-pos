@@ -328,7 +328,7 @@ class CajoDatabase {
         unit.trim().isEmpty ||
         price <= 0 ||
         stock < 0) {
-      throw Exception('Data menu tidak valid');
+      throw Exception('Data produk tidak valid');
     }
 
     await db.transaction((txn) async {
@@ -590,7 +590,7 @@ Future<void> deleteProduct(int id) async {
     required String address,
     required String phone,
   }) async {
-    if (name.trim().isEmpty) throw Exception('Nama toko wajib diisi');
+    if (name.trim().isEmpty) throw Exception('Nama usaha wajib diisi');
     await db.insert(
       'store_profile',
       {
@@ -1024,17 +1024,17 @@ class _StoreInformationFormState extends State<_StoreInformationForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Profil toko', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              const Text('Profil usaha', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               const SizedBox(height: 14),
               TextField(
                 controller: nameController,
-                decoration: const InputDecoration(labelText: 'Nama toko', border: OutlineInputBorder(), prefixIcon: Icon(Icons.storefront)),
+                decoration: const InputDecoration(labelText: 'Nama usaha', border: OutlineInputBorder(), prefixIcon: Icon(Icons.storefront)),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: addressController,
                 maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Alamat toko', border: OutlineInputBorder(), prefixIcon: Icon(Icons.location_on_outlined)),
+                decoration: const InputDecoration(labelText: 'Alamat usaha', border: OutlineInputBorder(), prefixIcon: Icon(Icons.location_on_outlined)),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -1055,7 +1055,7 @@ class _StoreInformationFormState extends State<_StoreInformationForm> {
                     }
                   },
                   icon: const Icon(Icons.save_outlined),
-                  label: Text(saving ? 'Menyimpan...' : 'Simpan Informasi Toko'),
+                  label: Text(saving ? 'Menyimpan...' : 'Simpan Profil Usaha'),
                 ),
               ),
             ],
@@ -1324,7 +1324,7 @@ class _PosHomeState extends State<PosHome> {
               ),
               const SizedBox(height: 12),
               const Text(
-                'QRIS toko akan ditampilkan di sini. '
+                'QRIS usaha akan ditampilkan di sini. '
                 'Pastikan pelanggan sudah membayar dan kasir '
                 'sudah memverifikasi pembayaran.',
                 textAlign: TextAlign.center,
@@ -1539,7 +1539,7 @@ class _PosHomeState extends State<PosHome> {
                 _drawerItem(Icons.shield_outlined, 'Keamanan & data', 'Informasi perlindungan data aplikasi', 8),
                 _drawerItem(Icons.backup_outlined, 'Backup & pemulihan', 'Backup dan pulihkan data toko', 9),
                 _drawerItem(Icons.assignment_outlined, 'Riwayat aktivitas', 'Catatan aktivitas yang tersedia', 10),
-                _drawerItem(Icons.store_outlined, 'Informasi toko', 'Profil usaha dan informasi kontak', 11),
+                _drawerItem(Icons.store_outlined, 'Profil usaha', 'Identitas dan informasi kontak usaha', 11),
                 _drawerItem(Icons.info_outline, 'Tentang aplikasi', 'Versi dan informasi aplikasi', 12),
                 const Divider(height: 22),
                 const SizedBox(height: 12),
@@ -1668,7 +1668,7 @@ class _PosHomeState extends State<PosHome> {
             child: ListTile(
               leading: Icon(Icons.info_outline),
               title: Text('Status penyimpanan'),
-              subtitle: Text('Data CAJO saat ini disimpan secara lokal di perangkat ini.'),
+              subtitle: Text('Data usaha disimpan secara lokal di perangkat ini.'),
             ),
           ),
         ],
@@ -1826,7 +1826,7 @@ class _PosHomeState extends State<PosHome> {
                 await refresh();
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Informasi toko berhasil disimpan')),
+                    const SnackBar(content: Text('Profil usaha berhasil disimpan')),
                   );
                 }
               } catch (e) {
@@ -2103,7 +2103,7 @@ class _PosHomeState extends State<PosHome> {
       ];
       final doc = pw.Document();
       doc.addPage(pw.MultiPage(build: (ctx) => [
-        pw.Text('CAJO POS - LAPORAN PENJUALAN', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
+        pw.Text('LAPORAN PENJUALAN', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
         pw.Text('${DateFormat('dd/MM/yyyy').format(start)} - ${DateFormat('dd/MM/yyyy').format(end)}'),
         pw.SizedBox(height: 12),
         pw.TableHelper.fromTextArray(data: [
@@ -2121,7 +2121,7 @@ class _PosHomeState extends State<PosHome> {
       ]));
       final bytes = await doc.save();
       final stamp = DateFormat('yyyyMMdd_HHmm').format(now);
-      final path = await FilePicker.platform.saveFile(dialogTitle: 'Simpan Laporan PDF', fileName: 'cajo_laporan_$stamp.pdf', type: FileType.custom, allowedExtensions: ['pdf'], bytes: Uint8List.fromList(bytes));
+      final path = await FilePicker.platform.saveFile(dialogTitle: 'Simpan Laporan PDF', fileName: 'pos_laporan_$stamp.pdf', type: FileType.custom, allowedExtensions: ['pdf'], bytes: Uint8List.fromList(bytes));
       if (path != null && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Laporan PDF berhasil disimpan.')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ekspor PDF gagal: $e')));
@@ -2137,7 +2137,7 @@ class _PosHomeState extends State<PosHome> {
       final active = all.where((e) => e['status'] != 'CANCELLED').toList();
       final book = xls.Excel.createExcel();
       final summary = book['Ringkasan'];
-      summary.appendRow([xls.TextCellValue('CAJO POS - LAPORAN PENJUALAN')]);
+      summary.appendRow([xls.TextCellValue('LAPORAN PENJUALAN')]);
       summary.appendRow([xls.TextCellValue('Periode'), xls.TextCellValue(DateFormat('dd/MM/yyyy').format(start)), xls.TextCellValue('s.d.'), xls.TextCellValue(DateFormat('dd/MM/yyyy').format(end))]);
       summary.appendRow([xls.TextCellValue('Omzet berhasil'), xls.IntCellValue(active.fold<int>(0, (sum, e) => sum + (e['total'] as int)))]);
       summary.appendRow([xls.TextCellValue('Transaksi berhasil'), xls.IntCellValue(active.length)]);
@@ -2173,7 +2173,7 @@ class _PosHomeState extends State<PosHome> {
       final bytes = book.save();
       if (bytes == null) throw Exception('Gagal membuat file Excel');
       final stamp = DateFormat('yyyyMMdd_HHmm').format(now);
-      final path = await FilePicker.platform.saveFile(dialogTitle: 'Simpan Laporan Excel', fileName: 'cajo_laporan_$stamp.xlsx', type: FileType.custom, allowedExtensions: ['xlsx'], bytes: Uint8List.fromList(bytes));
+      final path = await FilePicker.platform.saveFile(dialogTitle: 'Simpan Laporan Excel', fileName: 'pos_laporan_$stamp.xlsx', type: FileType.custom, allowedExtensions: ['xlsx'], bytes: Uint8List.fromList(bytes));
       if (path != null && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Laporan Excel berhasil disimpan.')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ekspor Excel gagal: $e')));
@@ -2241,7 +2241,7 @@ class _PosHomeState extends State<PosHome> {
       ])));
       final bytes = await doc.save();
       final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
-      final path = await FilePicker.platform.saveFile(dialogTitle: 'Simpan Bukti Pembayaran', fileName: 'cajo_struk_${sale['id']}_$stamp.pdf', type: FileType.custom, allowedExtensions: ['pdf'], bytes: Uint8List.fromList(bytes));
+      final path = await FilePicker.platform.saveFile(dialogTitle: 'Simpan Bukti Pembayaran', fileName: 'pos_struk_${sale['id']}_$stamp.pdf', type: FileType.custom, allowedExtensions: ['pdf'], bytes: Uint8List.fromList(bytes));
       if (path != null && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bukti pembayaran berhasil disimpan.')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Bukti pembayaran gagal dibuat: $e')));
@@ -2631,7 +2631,7 @@ class _PosHomeState extends State<PosHome> {
           _reportPageHeader('Laporan Penjualan'),
           const SizedBox(height: 4),
           const Text(
-            'Pantau omzet dan aktivitas penjualan CAJO.',
+            'Pantau omzet dan aktivitas penjualan usaha.',
             style: TextStyle(color: Colors.black54),
           ),
           const SizedBox(height: 14),
