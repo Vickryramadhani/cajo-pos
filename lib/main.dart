@@ -3197,29 +3197,33 @@ class _PosHomeState extends State<PosHome> {
 
   Widget history() => RefreshIndicator(
     onRefresh: refresh,
-    child: sales.isEmpty ? const Center(child: Text('Belum ada transaksi')) : ListView.builder(
-      padding: const EdgeInsets.all(12),
-      itemCount: sales.length,
-      itemBuilder: (context, i) {
-        final sale = sales[i];
+    child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
+      const Text('Transaksi', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+      const SizedBox(height: 4),
+      const Text('Riwayat pembayaran dan detail setiap transaksi.', style: TextStyle(color: Colors.black54, fontSize: 12)),
+      const SizedBox(height: 14),
+      if (sales.isEmpty)
+        const Padding(padding: EdgeInsets.all(28), child: Center(child: Text('Belum ada transaksi.')))
+      else ...sales.map((sale) {
         final dt = DateTime.tryParse(sale['created_at'] as String);
         final cancelled = sale['status'] == 'CANCELLED';
+        final method = sale['payment_method'] == 'QRIS' ? 'QRIS' : 'Tunai';
         return Card(child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
           onTap: () => showSaleDetail(sale),
-          leading: CircleAvatar(
-            backgroundColor: cancelled ? Colors.red.shade50 : const Color(0xFFE6F3E3),
-            child: Icon(cancelled ? Icons.cancel_outlined : Icons.receipt, color: cancelled ? Colors.red : green),
-          ),
-          title: Text('Transaksi #${sale['id']}'),
-          subtitle: Text('${dt == null ? '-' : DateFormat('dd/MM/yyyy HH:mm').format(dt)} â€¢ ${sale['payment_method'] == 'QRIS' ? 'QRIS' : 'Cash'}${cancelled ? '\nDIBATALKAN â€¢ ${sale['cancel_reason'] ?? '-'}' : '\nKetuk untuk detail dan bukti pembayaran'}'),
+          leading: Container(width: 42, height: 42,
+            decoration: BoxDecoration(color: cancelled ? const Color(0xFFFFEEEE) : const Color(0xFFEAF4E9), borderRadius: BorderRadius.circular(12)),
+            child: Icon(cancelled ? Icons.receipt_long_outlined : Icons.receipt_long, color: cancelled ? Colors.redAccent : green)),
+          title: Text('Transaksi #${sale['id']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text('${dt == null ? '-' : DateFormat('dd/MM/yyyy HH:mm').format(dt)} • $method\n${cancelled ? 'Dibatalkan: ${sale['cancel_reason'] ?? '-'}' : 'Ketuk untuk melihat rincian'}', style: const TextStyle(fontSize: 11)),
           isThreeLine: true,
           trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(money.format(sale['total'] as int), style: const TextStyle(fontWeight: FontWeight.bold)),
-            Text(cancelled ? 'Dibatalkan' : 'Berhasil', style: TextStyle(fontSize: 11, color: cancelled ? Colors.red : Colors.green)),
+            Text(money.format(sale['total'] as int), style: const TextStyle(fontWeight: FontWeight.w800)),
+            Text(cancelled ? 'Dibatalkan' : 'Berhasil', style: TextStyle(fontSize: 10, color: cancelled ? Colors.redAccent : green, fontWeight: FontWeight.w600)),
           ]),
         ));
-      },
-    ),
+      }),
+    ]),
   );
 
   Widget stockHistory() => RefreshIndicator(
