@@ -1663,7 +1663,7 @@ class _PosHomeState extends State<PosHome> {
                 },
                 destinations: const [
                   NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Kasir'),
-                  NavigationDestination(icon: Icon(Icons.inventory_2), label: 'Stok'),
+                  NavigationDestination(icon: Icon(Icons.inventory_2_outlined), label: 'Inventori'),
                   NavigationDestination(icon: Icon(Icons.receipt_long), label: 'Transaksi'),
                   NavigationDestination(icon: Icon(Icons.account_balance_wallet), label: 'Kas'),
                 ],
@@ -1726,14 +1726,14 @@ class _PosHomeState extends State<PosHome> {
             child: ListTile(
               leading: Icon(Icons.palette_outlined),
               title: Text('Tampilan aplikasi'),
-              subtitle: Text('Tema dan kustomisasi tampilan belum tersedia.'),
+              subtitle: Text('Antarmuka terang dengan tampilan minimalis dan aksen hijau.'),
             ),
           ),
           Card(
             child: ListTile(
               leading: Icon(Icons.tune),
               title: Text('Preferensi aplikasi'),
-              subtitle: Text('Pengaturan preferensi akan ditambahkan pada tahap berikutnya.'),
+              subtitle: Text('Aplikasi berjalan secara offline dan menyimpan data di perangkat.'),
             ),
           ),
           Card(
@@ -1754,8 +1754,8 @@ class _PosHomeState extends State<PosHome> {
           Card(
             child: ListTile(
               leading: Icon(Icons.person_outline),
-              title: Text('Administrator'),
-              subtitle: Text('Profil administrator belum terhubung dengan sistem login.'),
+              title: Text('Akses perangkat'),
+              subtitle: Text('Gunakan perangkat kasir hanya oleh orang yang diberi wewenang.'),
             ),
           ),
            Card(
