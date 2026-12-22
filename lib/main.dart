@@ -10,22 +10,36 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:pdf/pdf.dart';
 import 'package:excel/excel.dart' as xls;
 
-const green = Color(0xFF58AD4B);
+Color green = const Color(0xFF58AD4B);
+final ValueNotifier<Color> appThemeColor = ValueNotifier<Color>(green);
 final money =
     NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final db = await CajoDatabase.open();
+  final profile = await db.storeProfile();
+  final savedColor = int.tryParse((profile['theme_color'] as String? ?? '58AD4B'), radix: 16);
+  if (savedColor != null) appThemeColor.value = Color(0xFF000000 | savedColor);
+  green = appThemeColor.value;
   runApp(CajoApp(db: db));
 }
 
-class CajoApp extends StatelessWidget {
+class CajoApp extends StatefulWidget {
   const CajoApp({super.key, required this.db});
   final CajoDatabase db;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  State<CajoApp> createState() => _CajoAppState();
+}
+
+class _CajoAppState extends State<CajoApp> {
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<Color>(
+        valueListenable: appThemeColor,
+        builder: (context, selectedColor, child) {
+          green = selectedColor;
+          return MaterialApp(
         debugShowCheckedModeBanner: false,
         title: 'POS Kasir',
         theme: ThemeData(
@@ -145,7 +159,9 @@ class CajoApp extends StatelessWidget {
             thickness: 1,
           ),
         ),
-        home: PosHome(db: db),
+        home: PosHome(db: widget.db),
+          );
+        },
       );
 }
 
@@ -158,7 +174,7 @@ class CajoDatabase {
 
     final db = await openDatabase(
       path,
-      version: 8,
+      version: 9,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE products(
@@ -255,6 +271,7 @@ class CajoDatabase {
             address TEXT NOT NULL DEFAULT '',
             phone TEXT NOT NULL DEFAULT '',
             business_type TEXT NOT NULL DEFAULT 'Umum',
+            theme_color TEXT NOT NULL DEFAULT '58AD4B',
             updated_at TEXT
           )
         ''');
@@ -330,6 +347,9 @@ class CajoDatabase {
         }
         if (oldVersion < 8) {
           await db.execute("ALTER TABLE store_profile ADD COLUMN business_type TEXT NOT NULL DEFAULT 'Umum'");
+        }
+        if (oldVersion < 9) {
+          await db.execute("ALTER TABLE store_profile ADD COLUMN theme_color TEXT NOT NULL DEFAULT '58AD4B'");
         }
       },
     );
@@ -614,6 +634,11 @@ Future<void> deleteProduct(int id) async {
     return rows.isEmpty
         ? {'id': 1, 'name': 'Nama Usaha', 'address': '', 'phone': ''}
         : rows.first;
+  }
+
+  Future<void> saveThemeColor(Color color) async {
+    final hex = color.value.toRadixString(16).substring(2).toUpperCase();
+    await db.update('store_profile', {'theme_color': hex}, where: 'id = ?', whereArgs: [1]);
   }
 
   Future<void> saveStoreProfile({
@@ -1730,13 +1755,32 @@ class _PosHomeState extends State<PosHome> {
   Widget appSettingsPage() => _settingsPage(
         icon: Icons.settings,
         title: 'Pengaturan aplikasi',
-        description: 'Atur preferensi dan perilaku aplikasi kasir.',
-        children: const [
+        description: 'Atur preferensi dan tampilan aplikasi kasir.',
+        children: [
           Card(
-            child: ListTile(
-              leading: Icon(Icons.palette_outlined),
-              title: Text('Tampilan aplikasi'),
-              subtitle: Text('Antarmuka terang dengan tampilan minimalis dan aksen hijau.'),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(children: [
+                    Icon(Icons.palette_outlined),
+                    SizedBox(width: 10),
+                    Text('Warna tema', style: TextStyle(fontWeight: FontWeight.w700)),
+                  ]),
+                  const SizedBox(height: 6),
+                  const Text('Pilih warna aksen yang digunakan di seluruh aplikasi.'),
+                  const SizedBox(height: 14),
+                  Wrap(spacing: 14, runSpacing: 12, children: [
+                    _themeColorOption(const Color(0xFF58AD4B), 'Hijau'),
+                    _themeColorOption(const Color(0xFF2878D0), 'Biru'),
+                    _themeColorOption(const Color(0xFF8B5CF6), 'Ungu'),
+                    _themeColorOption(const Color(0xFFE58A24), 'Oranye'),
+                    _themeColorOption(const Color(0xFFE05268), 'Merah'),
+                    _themeColorOption(const Color(0xFF34495E), 'Abu-abu'),
+                  ]),
+                ],
+              ),
             ),
           ),
           Card(
@@ -1754,6 +1798,51 @@ class _PosHomeState extends State<PosHome> {
             ),
           ),
         ],
+      );
+
+  Widget _themeColorOption(Color color, String label) => InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () async {
+          appThemeColor.value = color;
+          try {
+            await widget.db.saveThemeColor(color);
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Tema $label berhasil diterapkan')),
+              );
+            }
+          } catch (e) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Gagal menyimpan tema: $e')),
+              );
+            }
+          }
+        },
+        child: SizedBox(
+          width: 82,
+          child: Column(children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: appThemeColor.value.toARGB32() == color.toARGB32()
+                      ? Theme.of(context).colorScheme.onSurface
+                      : Colors.transparent,
+                  width: 2,
+                ),
+              ),
+              child: appThemeColor.value.toARGB32() == color.toARGB32()
+                  ? const Icon(Icons.check, color: Colors.white)
+                  : null,
+            ),
+            const SizedBox(height: 5),
+            Text(label, style: const TextStyle(fontSize: 12)),
+          ]),
+        ),
       );
 
   Widget securitySettingsPage() => _settingsPage(
@@ -2010,10 +2099,15 @@ class _PosHomeState extends State<PosHome> {
               SizedBox(height: 3),
               Text('Pilih item untuk ditambahkan ke pesanan.', style: TextStyle(color: Colors.black54, fontSize: 12)),
             ])),
-            if (!wide) OutlinedButton.icon(
+            if (!wide) IconButton(
+              tooltip: 'Lihat pesanan',
               onPressed: () => setState(() => cartSheetOpen = true),
-              icon: const Icon(Icons.shopping_bag_outlined, size: 18),
-              label: Text('Pesanan (${cart.fold<int>(0, (sum, item) => sum + item.qty)})')),
+              icon: Badge(
+                label: Text('${cart.fold<int>(0, (sum, item) => sum + item.qty)}'),
+                isLabelVisible: cart.isNotEmpty,
+                child: const Icon(Icons.shopping_bag_outlined, size: 23),
+              ),
+            ),
           ]),
           const SizedBox(height: 14),
           TextField(
