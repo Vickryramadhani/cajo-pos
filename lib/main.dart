@@ -27,13 +27,92 @@ class CajoApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
         debugShowCheckedModeBanner: false,
-        title: 'CAJO POS',
+        title: 'POS Kasir',
         theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: green),
-          scaffoldBackgroundColor: const Color(0xFFF5F7F4),
           useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: green,
+            brightness: Brightness.light,
+          ),
+          scaffoldBackgroundColor: const Color(0xFFF7F8F7),
           appBarTheme: const AppBarTheme(
-              backgroundColor: green, foregroundColor: Colors.white),
+            backgroundColor: Color(0xFFF7F8F7),
+            foregroundColor: Color(0xFF17211B),
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            surfaceTintColor: Colors.transparent,
+            titleTextStyle: TextStyle(
+              color: Color(0xFF17211B),
+              fontSize: 19,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          cardTheme: CardThemeData(
+            color: Colors.white,
+            elevation: 0,
+            margin: const EdgeInsets.symmetric(vertical: 5),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: const BorderSide(color: Color(0xFFE9EEEA)),
+            ),
+          ),
+          inputDecorationTheme: InputDecorationTheme(
+            filled: true,
+            fillColor: const Color(0xFFF5F7F5),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 14,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Color(0xFFE1E7E2)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Color(0xFFE1E7E2)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: green, width: 1.5),
+            ),
+          ),
+          filledButtonTheme: FilledButtonThemeData(
+            style: FilledButton.styleFrom(
+              backgroundColor: green,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+          outlinedButtonTheme: OutlinedButtonThemeData(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFF26352B),
+              side: const BorderSide(color: Color(0xFFDCE5DD)),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+          navigationBarTheme: NavigationBarThemeData(
+            backgroundColor: Colors.white,
+            indicatorColor: const Color(0xFFE5F2E4),
+            elevation: 0,
+            labelTextStyle: WidgetStateProperty.resolveWith((states) =>
+              TextStyle(
+                fontSize: 11,
+                fontWeight: states.contains(WidgetState.selected)
+                    ? FontWeight.w700
+                    : FontWeight.w500,
+              )),
+          ),
+          dividerTheme: const DividerThemeData(
+            color: Color(0xFFEDF0ED),
+            thickness: 1,
+          ),
         ),
         home: PosHome(db: db),
       );
@@ -1372,9 +1451,10 @@ class _PosHomeState extends State<PosHome> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
-          title: const Text(
-            'CAJO POS',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+          title: Text(
+            (storeInfo['name'] as String? ?? '').trim().isEmpty
+                ? 'POS Kasir'
+                : storeInfo['name'] as String,
           ),
           actions: [
             if (tab == 0)
@@ -1413,9 +1493,16 @@ class _PosHomeState extends State<PosHome> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('CAJO POS', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+                            Text(
+                              (storeInfo['name'] as String? ?? '').trim().isEmpty
+                                  ? 'POS Kasir'
+                                  : storeInfo['name'] as String,
+                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                             SizedBox(height: 3),
-                            Text('Administrator', style: TextStyle(color: Colors.black87)),
+                            Text('Sistem kasir & operasional', style: TextStyle(color: Colors.black87)),
                             SizedBox(height: 7),
                             Row(
                               children: [
@@ -1449,11 +1536,11 @@ class _PosHomeState extends State<PosHome> {
                   child: Text('PENGELOLAAN', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black54, letterSpacing: 0.8)),
                 ),
                 _drawerItem(Icons.settings_outlined, 'Pengaturan aplikasi', 'Identitas toko, tampilan, dan preferensi', 7),
-                _drawerItem(Icons.admin_panel_settings_outlined, 'Pengguna & keamanan', 'PIN, akun, dan hak akses', 8),
+                _drawerItem(Icons.shield_outlined, 'Keamanan & data', 'Informasi perlindungan data aplikasi', 8),
                 _drawerItem(Icons.backup_outlined, 'Backup & pemulihan', 'Backup dan pulihkan data toko', 9),
                 _drawerItem(Icons.assignment_outlined, 'Riwayat aktivitas', 'Catatan aktivitas yang tersedia', 10),
                 _drawerItem(Icons.store_outlined, 'Informasi toko', 'Profil usaha dan informasi kontak', 11),
-                _drawerItem(Icons.info_outline, 'Tentang CAJO POS', 'Versi dan informasi aplikasi', 12),
+                _drawerItem(Icons.info_outline, 'Tentang aplikasi', 'Versi dan informasi aplikasi', 12),
                 const Divider(height: 22),
                 const SizedBox(height: 12),
               ],
@@ -1561,7 +1648,7 @@ class _PosHomeState extends State<PosHome> {
   Widget appSettingsPage() => _settingsPage(
         icon: Icons.settings,
         title: 'Pengaturan aplikasi',
-        description: 'Pengaturan dasar aplikasi CAJO POS.',
+        description: 'Atur preferensi dan perilaku aplikasi kasir.',
         children: const [
           Card(
             child: ListTile(
@@ -1590,7 +1677,7 @@ class _PosHomeState extends State<PosHome> {
   Widget securitySettingsPage() => _settingsPage(
         icon: Icons.admin_panel_settings,
         title: 'Pengguna & keamanan',
-        description: 'Pengelolaan akun dan perlindungan akses aplikasi.',
+        description: 'Informasi keamanan dan perlindungan data usaha.',
         children: const [
           Card(
             child: ListTile(
@@ -1599,14 +1686,7 @@ class _PosHomeState extends State<PosHome> {
               subtitle: Text('Profil administrator belum terhubung dengan sistem login.'),
             ),
           ),
-          Card(
-            child: ListTile(
-              leading: Icon(Icons.pin_outlined),
-              title: Text('PIN masuk'),
-              subtitle: Text('Login PIN dan pengaturan hak akses belum diaktifkan.'),
-            ),
-          ),
-          Card(
+           Card(
             child: ListTile(
               leading: Icon(Icons.lock_outline),
               title: Text('Keamanan data'),
@@ -1619,7 +1699,7 @@ class _PosHomeState extends State<PosHome> {
   Widget backupRestorePage() => _settingsPage(
         icon: Icons.backup,
         title: 'Backup & pemulihan',
-        description: 'Simpan salinan data atau pulihkan CAJO dari file backup JSON.',
+        description: 'Simpan salinan data atau pulihkan data usaha dari file backup.',
         children: [
           Card(
             child: Padding(
@@ -2727,7 +2807,7 @@ class _PosHomeState extends State<PosHome> {
                           child: Text('${entry.key + 1}'),
                         ),
                         title: Text(item['name'] as String),
-                        subtitle: Text('${item['qty']} pcs/porsi terjual'),
+                        subtitle: Text('${item['qty']} unit terjual'),
                         trailing: Text(
                           money.format(item['revenue'] as int),
                           style: const TextStyle(fontWeight: FontWeight.bold),
@@ -3753,7 +3833,7 @@ class _PosHomeState extends State<PosHome> {
             ),
             const SizedBox(height: 4),
             const Text(
-              'Tambah, ubah harga, dan hapus produk CAJO.',
+              'Kelola katalog, kategori, harga, dan ketersediaan produk.',
               style: TextStyle(color: Colors.grey),
             ),
             const SizedBox(height: 16),
