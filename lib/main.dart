@@ -109,6 +109,37 @@ class CajoApp extends StatelessWidget {
                     : FontWeight.w500,
               )),
           ),
+          chipTheme: ChipThemeData(
+            backgroundColor: Colors.white,
+            selectedColor: const Color(0xFFE5F2E4),
+            checkmarkColor: green,
+            side: const BorderSide(color: Color(0xFFE3EAE4)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+            labelStyle: const TextStyle(
+              color: Color(0xFF26352B),
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          listTileTheme: const ListTileThemeData(
+            iconColor: Color(0xFF68766B),
+            contentPadding: EdgeInsets.symmetric(horizontal: 16),
+            minVerticalPadding: 10,
+          ),
+          dialogTheme: DialogThemeData(
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+          ),
+          snackBarTheme: SnackBarThemeData(
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
           dividerTheme: const DividerThemeData(
             color: Color(0xFFEDF0ED),
             thickness: 1,
@@ -626,7 +657,7 @@ Future<void> deleteProduct(int id) async {
   Future<void> restoreBackup(Map<String, dynamic> backup) async {
     if (backup['app'] != 'CAJO POS' || backup['backup_version'] != 1 ||
         backup['tables'] is! Map<String, dynamic>) {
-      throw Exception('File bukan backup CAJO POS yang didukung');
+      throw Exception('File bukan backup aplikasi POS yang didukung');
     }
     final tables = backup['tables'] as Map<String, dynamic>;
     const requiredNames = ['products', 'sales', 'sale_items', 'stock_movements', 'cash_movements', 'cash_sessions'];
@@ -1717,7 +1748,7 @@ class _PosHomeState extends State<PosHome> {
 
   Widget securitySettingsPage() => _settingsPage(
         icon: Icons.admin_panel_settings,
-        title: 'Pengguna & keamanan',
+        title: 'Keamanan & data',
         description: 'Informasi keamanan dan perlindungan data usaha.',
         children: const [
           Card(
