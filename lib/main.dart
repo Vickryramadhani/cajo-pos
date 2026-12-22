@@ -2136,7 +2136,7 @@ class _PosHomeState extends State<PosHome> {
           [money.format(omzet), '${active.length}', '${all.length-active.length}', money.format(cash), money.format(qris)]
         ]),
         pw.SizedBox(height: 16),
-        pw.Text('Produk Terlaris', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+        pw.Text('Item Terlaris', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
         pw.TableHelper.fromTextArray(data: [
           ['Produk', 'Jumlah Terjual', 'Omzet'],
           ...topProducts.map((item) => [item['name'] as String, '${item['qty']}', money.format(item['revenue'] as int)]),
@@ -2318,29 +2318,18 @@ class _PosHomeState extends State<PosHome> {
       );
 
   Widget reportHub() => ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text(
-            'Laporan',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 5),
-          const Text(
-            'Pilih jenis laporan yang ingin dilihat.',
-            style: TextStyle(color: Colors.black54),
-          ),
-          const SizedBox(height: 16),
-          _reportOption(Icons.point_of_sale, 'Laporan Penjualan',
-              'Omzet, jumlah transaksi, dan performa penjualan.', 0),
-          _reportOption(Icons.inventory_2_outlined, 'Laporan Stok',
-              'Posisi stok produk dan riwayat perubahannya.', 1),
-          _reportOption(Icons.account_balance_wallet_outlined,
-              'Laporan Cash In & Cash Out',
-              'Ringkasan uang masuk dan uang keluar.', 2),
-          _reportOption(Icons.receipt_long_outlined, 'Laporan Transaksi',
-              'Daftar transaksi terbaru beserta status pembayaran.', 3),
-        ],
-      );
+    padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+    children: [
+      const Text('Pusat laporan', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+      const SizedBox(height: 4),
+      const Text('Pantau performa usaha dari penjualan, inventori, kas, dan transaksi.', style: TextStyle(color: Colors.black54, fontSize: 12)),
+      const SizedBox(height: 18),
+      _reportOption(Icons.trending_up_rounded, 'Ringkasan penjualan', 'Omzet, jumlah transaksi, tren harian, dan item terlaris.', 0),
+      _reportOption(Icons.inventory_2_outlined, 'Laporan inventori', 'Jumlah persediaan dan riwayat perubahannya.', 1),
+      _reportOption(Icons.account_balance_wallet_outlined, 'Arus kas', 'Pantau uang masuk, uang keluar, dan pergerakan kas.', 2),
+      _reportOption(Icons.receipt_long_outlined, 'Daftar transaksi', 'Periksa transaksi, metode pembayaran, dan statusnya.', 3),
+    ],
+  );
 
   Widget stockReportPage() {
     final totalStock = products.fold<int>(
@@ -3837,7 +3826,7 @@ class _PosHomeState extends State<PosHome> {
           padding: const EdgeInsets.all(12),
           children: [
             const Text(
-              'Kelola Produk',
+              'Katalog item',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
@@ -3845,14 +3834,14 @@ class _PosHomeState extends State<PosHome> {
             ),
             const SizedBox(height: 4),
             const Text(
-              'Kelola katalog, kategori, harga, dan ketersediaan produk.',
+              'Atur katalog barang atau layanan, kategori, harga, dan ketersediaan.',
               style: TextStyle(color: Colors.grey),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: () => showProductForm(),
               icon: const Icon(Icons.add),
-              label: const Text('Tambah Produk'),
+              label: const Text('Tambah Item'),
             ),
             const SizedBox(height: 12),
             ...products.map(
@@ -3871,7 +3860,7 @@ class _PosHomeState extends State<PosHome> {
       final confirm = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('Nonaktifkan Produk?'),
+          title: const Text('Nonaktifkan item?'),
           content: Text(
             'Produk "${item['name']}" tidak akan muncul lagi di Kasir. '
             'Riwayat transaksi tetap aman.',
