@@ -113,7 +113,7 @@ class _CajoAppState extends State<CajoApp> {
           ),
           navigationBarTheme: NavigationBarThemeData(
             backgroundColor: Colors.white,
-            indicatorColor: const Color(0xFFE5F2E4),
+            indicatorColor: const Color(0xFFEEF1EF),
             elevation: 0,
             labelTextStyle: WidgetStateProperty.resolveWith((states) =>
               TextStyle(
