@@ -1574,7 +1574,7 @@ class _PosHomeState extends State<PosHome> {
                               overflow: TextOverflow.ellipsis,
                             ),
                             SizedBox(height: 3),
-                            Text('Sistem kasir & operasional', style: TextStyle(color: Colors.black87)),
+                            Text('Sistem penjualan & operasional', style: TextStyle(color: Colors.black87)),
                             SizedBox(height: 7),
                             Row(
                               children: [
@@ -1593,7 +1593,7 @@ class _PosHomeState extends State<PosHome> {
                   padding: EdgeInsets.fromLTRB(18, 18, 18, 7),
                   child: Text('NAVIGASI', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black54, letterSpacing: 0.8)),
                 ),
-                _drawerItem(Icons.home_outlined, 'Beranda Kasir', 'Kembali ke halaman kasir', 0),
+                _drawerItem(Icons.home_outlined, 'Penjualan', 'Buat pesanan dan proses pembayaran', 0),
                 const Divider(height: 22),
                 const Padding(
                   padding: EdgeInsets.fromLTRB(18, 18, 18, 7),
@@ -1601,7 +1601,7 @@ class _PosHomeState extends State<PosHome> {
                 ),
                 _drawerItem(Icons.bar_chart, 'Laporan', 'Laporan penjualan, stok, kas, dan transaksi', 3),
                 _drawerItem(Icons.history, 'Riwayat Stok', 'Catatan stok masuk dan keluar', 4),
-                _drawerItem(Icons.inventory_2_outlined, 'Manajemen Produk', 'Kelola produk dan harga', 5),
+                _drawerItem(Icons.category_outlined, 'Kelola Item', 'Kelola produk, layanan, kategori, dan harga', 5),
                 const Divider(height: 22),
                 const Padding(
                   padding: EdgeInsets.fromLTRB(18, 2, 18, 7),
@@ -1662,7 +1662,7 @@ class _PosHomeState extends State<PosHome> {
                   if (nextTab == 6) refresh();
                 },
                 destinations: const [
-                  NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Kasir'),
+                  NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Jual'),
                   NavigationDestination(icon: Icon(Icons.inventory_2_outlined), label: 'Inventori'),
                   NavigationDestination(icon: Icon(Icons.receipt_long), label: 'Transaksi'),
                   NavigationDestination(icon: Icon(Icons.account_balance_wallet), label: 'Kas'),
@@ -1948,210 +1948,157 @@ class _PosHomeState extends State<PosHome> {
       );
 
   Widget cashier() {
-    final categories = [
-      'Semua',
-      ...products.map((e) => e['category'] as String).toSet()
-    ];
-    final filtered = products
-        .where((e) =>
-            (category == 'Semua' || e['category'] == category) &&
-            (e['name'] as String).toLowerCase().contains(search.toLowerCase()))
-        .toList();
+    final categories = ['Semua', ...products.map((e) => e['category'] as String).toSet()];
+    final filtered = products.where((e) =>
+      (category == 'Semua' || e['category'] == category) &&
+      (e['name'] as String).toLowerCase().contains(search.toLowerCase())).toList();
+    final lowStock = products.where((e) => (e['stock'] as int) <= 5).length;
+
     return LayoutBuilder(builder: (context, constraints) {
       final wide = constraints.maxWidth > 760;
-      final productPane = Column(children: [
-        SizedBox(
-          height: 48,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: categories.map((c) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: ChoiceChip(
-                  label: Text(c),
-                  selected: category == c,
-                  onSelected: (_) {
-                    setState(() {
-                      category = c;
-                    });
-                  },
-                ),
-              );
-            }).toList(),
-          ),
-        ),
-        Expanded(
-            child: GridView.builder(
-          padding: const EdgeInsets.all(12),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: wide ? 3 : 2,
-              childAspectRatio: wide ? 1.35 : 1.05,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10),
-          itemCount: filtered.length,
-          itemBuilder: (context, i) {
-            final item = filtered[i];
-            final stock = item['stock'] as int;
-            return Card(
-                child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: stock > 0 ? () => addProduct(item) : null,
-                    child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(item['name'] as String,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold)),
-                              Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(money.format(item['price'] as int),
-                                        style: const TextStyle(
-                                            color: green,
-                                            fontWeight: FontWeight.bold)),
-                                    Text('Stok: $stock ${item['unit']}',
-                                        style: TextStyle(
-                                            color: stock > 0
-                                                ? Colors.grey[700]
-                                                : Colors.red)),
-                                  ]),
-                            ]))));
-          },
-        )),
-      ]);
       final cartPane = Container(
-        width: wide ? 330 : double.infinity,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border(left: BorderSide(color: Colors.grey.shade200)),
-        ),
-        child: Column(
-          children: [
-            ListTile(
-              dense: true,
-              visualDensity: VisualDensity.compact,
-              title: const Text('Keranjang', style: TextStyle(fontWeight: FontWeight.bold)),
-              leading: const Icon(Icons.shopping_cart, size: 20),
-              trailing: IconButton(
-                tooltip: 'Tutup keranjang',
-                onPressed: () => setState(() => cartSheetOpen = false),
-                icon: const Icon(Icons.close),
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                children: cart.map((line) => ListTile(
-                  dense: true,
-                  title: Text(line.name),
-                  subtitle: Text(money.format(line.subtotal)),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(onPressed: () => changeQty(line, -1), icon: const Icon(Icons.remove_circle_outline)),
-                      Text('${line.qty}'),
-                      IconButton(onPressed: () => changeQty(line, 1), icon: const Icon(Icons.add_circle_outline)),
-                    ],
-                  ),
-                )).toList(),
-              ),
-            ),
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Total', style: TextStyle(fontWeight: FontWeight.bold)),
-                      Text(money.format(total), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: green)),
-                    ],
-                  ),
-                  const SizedBox(height: 9),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: cart.isEmpty ? null : pay,
-                      style: FilledButton.styleFrom(backgroundColor: green, padding: const EdgeInsets.symmetric(vertical: 13)),
-                      child: const Text('LANJUT PEMBAYARAN'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-      if (wide) {
-        return Row(
-          children: [
-            Expanded(child: productPane),
-            if (cart.isNotEmpty) cartPane,
-          ],
-        );
-      }
-      return Stack(
-        children: [
-          Positioned.fill(child: productPane),
-          if (cart.isNotEmpty && !cartSheetOpen)
-            Positioned(
-              left: 12,
-              right: 12,
-              bottom: 12,
-              child: Material(
-                elevation: 8,
-                borderRadius: BorderRadius.circular(16),
-                color: Colors.white,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () => setState(() => cartSheetOpen = true),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.shopping_bag_outlined, color: green),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text('${cart.fold<int>(0, (sum, item) => sum + item.qty)} item dalam keranjang', style: const TextStyle(fontWeight: FontWeight.w600)),
-                              Text(money.format(total), style: const TextStyle(color: green, fontWeight: FontWeight.bold)),
-                            ],
-                          ),
-                        ),
-                        const Text('LIHAT', style: TextStyle(color: green, fontWeight: FontWeight.bold)),
-                        const SizedBox(width: 4),
-                        const Icon(Icons.keyboard_arrow_up, color: green),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          if (cart.isNotEmpty && cartSheetOpen)
-            Positioned.fill(
-              child: ColoredBox(
-                color: Colors.black26,
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: SizedBox(
-                    height: MediaQuery.of(context).size.height * 0.58,
-                    child: cartPane,
-                  ),
-                ),
-              ),
-            ),
-        ],
+        width: wide ? 350 : double.infinity,
+        color: Colors.white,
+        child: Column(children: [
+          Padding(padding: const EdgeInsets.fromLTRB(18, 14, 12, 8),
+            child: Row(children: [
+              const Expanded(child: Text('Pesanan saat ini', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+              IconButton(onPressed: cart.isEmpty ? null : () => setState(() => cart.clear()), icon: const Icon(Icons.delete_outline)),
+              if (!wide) IconButton(onPressed: () => setState(() => cartSheetOpen = false), icon: const Icon(Icons.close)),
+            ])),
+          const Divider(height: 1),
+          Expanded(child: cart.isEmpty
+            ? const Center(child: Text('Belum ada item dipilih'))
+            : ListView(padding: const EdgeInsets.all(8), children: cart.map((line) => Card(
+                child: Padding(padding: const EdgeInsets.all(10), child: Row(children: [
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(line.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    Text(money.format(line.subtotal), style: const TextStyle(color: green, fontWeight: FontWeight.w700)),
+                  ])),
+                  IconButton(visualDensity: VisualDensity.compact, onPressed: () => changeQty(line, -1), icon: const Icon(Icons.remove_circle_outline)),
+                  Text('${line.qty}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  IconButton(visualDensity: VisualDensity.compact, onPressed: () => changeQty(line, 1), icon: const Icon(Icons.add_circle_outline)),
+                ])))).toList())),
+          Padding(padding: const EdgeInsets.all(16), child: Column(children: [
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              const Text('Total pembayaran'),
+              Text(money.format(total), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: green)),
+            ]),
+            const SizedBox(height: 12),
+            SizedBox(width: double.infinity, child: FilledButton.icon(
+              onPressed: cart.isEmpty ? null : pay,
+              icon: const Icon(Icons.payment), label: const Text('Lanjut ke pembayaran'))),
+          ])),
+        ]),
       );
 
+      final productPane = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Penjualan', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+              SizedBox(height: 3),
+              Text('Pilih item untuk ditambahkan ke pesanan.', style: TextStyle(color: Colors.black54, fontSize: 12)),
+            ])),
+            if (!wide) OutlinedButton.icon(
+              onPressed: () => setState(() => cartSheetOpen = true),
+              icon: const Icon(Icons.shopping_bag_outlined, size: 18),
+              label: Text('Pesanan (${cart.fold<int>(0, (sum, item) => sum + item.qty)})')),
+          ]),
+          const SizedBox(height: 14),
+          TextField(
+            key: const ValueKey('universal-pos-product-search'),
+            onChanged: (value) => setState(() => search = value),
+            decoration: InputDecoration(
+              hintText: 'Cari nama item atau produk...',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: search.isEmpty ? null : IconButton(onPressed: () => setState(() => search = ''), icon: const Icon(Icons.close)),
+            ),
+          ),
+          const SizedBox(height: 9),
+          Row(children: [
+            Expanded(child: Text('${filtered.length} item tersedia', style: const TextStyle(fontSize: 12, color: Colors.black54))),
+            if (lowStock > 0) Text('\$lowStock stok menipis', style: const TextStyle(fontSize: 12, color: Color(0xFFB7791F), fontWeight: FontWeight.w600)),
+          ]),
+        ])),
+        SizedBox(height: 46, child: ListView(
+          padding: const EdgeInsets.symmetric(horizontal: 12), scrollDirection: Axis.horizontal,
+          children: categories.map((c) => Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: ChoiceChip(label: Text(c), selected: category == c, onSelected: (_) => setState(() => category = c)))).toList(),
+        )),
+        Expanded(child: filtered.isEmpty
+          ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.inventory_2_outlined, size: 42, color: Colors.grey.shade400),
+              const SizedBox(height: 10),
+              const Text('Item tidak ditemukan', style: TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              const Text('Coba kata kunci atau kategori lain.', style: TextStyle(color: Colors.black54, fontSize: 12)),
+            ]))
+          : GridView.builder(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 100),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: wide ? 3 : 2,
+                childAspectRatio: wide ? 1.32 : 1.12,
+                crossAxisSpacing: 10, mainAxisSpacing: 10),
+              itemCount: filtered.length,
+              itemBuilder: (context, i) {
+                final item = filtered[i];
+                final stock = item['stock'] as int;
+                final available = stock > 0;
+                return Card(clipBehavior: Clip.antiAlias, child: InkWell(
+                  onTap: available ? () => addProduct(item) : null,
+                  child: Padding(padding: const EdgeInsets.all(13), child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Container(padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(color: const Color(0xFFEAF4E9), borderRadius: BorderRadius.circular(10)),
+                          child: const Icon(Icons.inventory_2_outlined, color: green, size: 19)),
+                        const Spacer(),
+                        Icon(available ? Icons.add_circle_outline : Icons.block,
+                          color: available ? green : Colors.redAccent, size: 19),
+                      ]),
+                      const Spacer(),
+                      Text(item['name'] as String, maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                      const SizedBox(height: 5),
+                      Text(money.format(item['price'] as int),
+                        style: const TextStyle(color: green, fontWeight: FontWeight.w800, fontSize: 14)),
+                      const SizedBox(height: 3),
+                      Text(available ? 'Tersedia: $stock ${item['unit']}' : 'Stok habis',
+                        style: TextStyle(fontSize: 11, color: available ? Colors.grey.shade600 : Colors.redAccent)),
+                    ])),
+                ));
+              })),
+      ]);
+
+      if (wide) return Row(children: [Expanded(child: productPane), if (cart.isNotEmpty) cartPane]);
+      return Stack(children: [
+        Positioned.fill(child: productPane),
+        if (cart.isNotEmpty && !cartSheetOpen)
+          Positioned(left: 12, right: 12, bottom: 12, child: Material(
+            elevation: 5, color: const Color(0xFF17211B), borderRadius: BorderRadius.circular(16),
+            child: InkWell(borderRadius: BorderRadius.circular(16),
+              onTap: () => setState(() => cartSheetOpen = true),
+              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                child: Row(children: [
+                  const Icon(Icons.shopping_bag_outlined, color: Colors.white),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text('${cart.fold<int>(0, (sum, item) => sum + item.qty)} item dipilih', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                    Text(money.format(total), style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                  ])),
+                  const Text('LIHAT PESANAN', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 11)),
+                  const SizedBox(width: 5),
+                  const Icon(Icons.arrow_forward, color: Colors.white, size: 18),
+                ])),
+            ))),
+        if (cartSheetOpen && cart.isNotEmpty)
+          Positioned.fill(child: ColoredBox(color: Colors.black38,
+            child: Align(alignment: Alignment.bottomCenter,
+              child: SizedBox(height: MediaQuery.of(context).size.height * 0.68, child: cartPane)))),
+      ]);
     });
   }
-
 
   Future<DateTimeRange?> chooseReportRange() async {
     final now = DateTime.now();
