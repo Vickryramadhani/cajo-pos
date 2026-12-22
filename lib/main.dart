@@ -1404,7 +1404,7 @@ class _PosHomeState extends State<PosHome> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.qr_code_2,
                 size: 100,
                 color: green,
@@ -1878,7 +1878,7 @@ class _PosHomeState extends State<PosHome> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Row(
+                  Row(
                     children: [
                       Icon(Icons.backup, color: green),
                       SizedBox(width: 9),
@@ -2022,7 +2022,7 @@ class _PosHomeState extends State<PosHome> {
         icon: Icons.info_outline,
         title: 'Tentang aplikasi',
         description: 'Informasi aplikasi kasir dan pengelolaan usaha.',
-        children: const [
+        children: [
           Card(
             child: ListTile(
               leading: CircleAvatar(
