@@ -2088,11 +2088,43 @@ class _PosHomeState extends State<PosHome> {
       final productPane = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Penjualan', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
-              SizedBox(height: 3),
-              Text('Pilih item untuk ditambahkan ke pesanan.', style: TextStyle(color: Colors.black54, fontSize: 12)),
-            ])),
+            const Expanded(child: Text(
+              'Penjualan',
+              style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: -0.5),
+            )),
+            IconButton(
+              tooltip: 'Cari produk',
+              onPressed: () {
+                showDialog<void>(
+                  context: context,
+                  builder: (dialogContext) => AlertDialog(
+                    title: const Text('Cari produk'),
+                    content: TextField(
+                      autofocus: true,
+                      key: const ValueKey('universal-pos-product-search'),
+                      controller: TextEditingController(text: search)
+                        ..selection = TextSelection.collapsed(offset: search.length),
+                      onChanged: (value) => setState(() => search = value),
+                      decoration: InputDecoration(
+                        hintText: 'Cari nama item atau produk...',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: search.isEmpty ? null : IconButton(
+                          onPressed: () => setState(() => search = ''),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        child: const Text('Tutup'),
+                      ),
+                    ],
+                  ),
+                );
+              },
+              icon: const Icon(Icons.search, size: 23),
+            ),
             if (!wide) IconButton(
               tooltip: 'Lihat pesanan',
               onPressed: () => setState(() => cartSheetOpen = true),
@@ -2103,16 +2135,6 @@ class _PosHomeState extends State<PosHome> {
               ),
             ),
           ]),
-          const SizedBox(height: 14),
-          TextField(
-            key: const ValueKey('universal-pos-product-search'),
-            onChanged: (value) => setState(() => search = value),
-            decoration: InputDecoration(
-              hintText: 'Cari nama item atau produk...',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: search.isEmpty ? null : IconButton(onPressed: () => setState(() => search = ''), icon: const Icon(Icons.close)),
-            ),
-          ),
           const SizedBox(height: 9),
           Row(children: [
             Expanded(child: Text('${filtered.length} item tersedia', style: const TextStyle(fontSize: 12, color: Colors.black54))),
