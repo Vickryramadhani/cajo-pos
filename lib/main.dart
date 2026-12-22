@@ -251,7 +251,7 @@ class CajoDatabase {
         await db.execute('''
           CREATE TABLE store_profile(
             id INTEGER PRIMARY KEY CHECK(id = 1),
-            name TEXT NOT NULL DEFAULT 'Nama Toko',
+            name TEXT NOT NULL DEFAULT 'Nama Usaha',
             address TEXT NOT NULL DEFAULT '',
             phone TEXT NOT NULL DEFAULT '',
             business_type TEXT NOT NULL DEFAULT 'Umum',
@@ -260,7 +260,7 @@ class CajoDatabase {
         ''');
         await db.insert('store_profile', {
           'id': 1,
-          'name': 'Nama Toko',
+          'name': 'Nama Usaha',
           'business_type': 'Umum',
         });
       },
@@ -320,13 +320,13 @@ class CajoDatabase {
           await db.execute('''
             CREATE TABLE store_profile(
               id INTEGER PRIMARY KEY CHECK(id = 1),
-              name TEXT NOT NULL DEFAULT 'Nama Toko',
+              name TEXT NOT NULL DEFAULT 'Nama Usaha',
               address TEXT NOT NULL DEFAULT '',
               phone TEXT NOT NULL DEFAULT '',
               updated_at TEXT
             )
           ''');
-          await db.insert('store_profile', {'id': 1, 'name': 'Nama Toko'});
+          await db.insert('store_profile', {'id': 1, 'name': 'Nama Usaha'});
         }
         if (oldVersion < 8) {
           await db.execute("ALTER TABLE store_profile ADD COLUMN business_type TEXT NOT NULL DEFAULT 'Umum'");
@@ -612,7 +612,7 @@ Future<void> deleteProduct(int id) async {
   Future<Map<String, Object?>> storeProfile() async {
     final rows = await db.query('store_profile', where: 'id = ?', whereArgs: [1], limit: 1);
     return rows.isEmpty
-        ? {'id': 1, 'name': 'Nama Toko', 'address': '', 'phone': ''}
+        ? {'id': 1, 'name': 'Nama Usaha', 'address': '', 'phone': ''}
         : rows.first;
   }
 
@@ -699,7 +699,7 @@ Future<void> deleteProduct(int id) async {
             conflictAlgorithm: ConflictAlgorithm.replace);
       }
       if (profileRows.isEmpty) {
-        await txn.insert('store_profile', {'id': 1, 'name': 'Nama Toko'}, conflictAlgorithm: ConflictAlgorithm.replace);
+        await txn.insert('store_profile', {'id': 1, 'name': 'Nama Usaha'}, conflictAlgorithm: ConflictAlgorithm.replace);
       }
     });
   }
@@ -1169,7 +1169,7 @@ class _PosHomeState extends State<PosHome> {
   final List<CartLine> cart = [];
   String category = 'Semua';
   String search = '';
-  Map<String, Object?> storeInfo = {'name': 'Nama Toko', 'address': '', 'phone': ''};
+  Map<String, Object?> storeInfo = {'name': 'Nama Usaha', 'address': '', 'phone': ''};
   bool cartSheetOpen = false;
 
   int reportDays = 7;
@@ -1885,7 +1885,7 @@ class _PosHomeState extends State<PosHome> {
 
   Widget storeInformationPage() => _settingsPage(
         icon: Icons.store,
-        title: 'Informasi toko',
+        title: 'Profil usaha',
         description: 'Lengkapi identitas usaha. Informasi ini disimpan di perangkat kasir.',
         children: [
           _StoreInformationForm(
@@ -2299,7 +2299,7 @@ class _PosHomeState extends State<PosHome> {
       final dt = DateTime.tryParse(sale['created_at'] as String);
       final doc = pw.Document();
       doc.addPage(pw.Page(pageFormat: const PdfPageFormat(230, 420, marginAll: 14), build: (ctx) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-        pw.Center(child: pw.Text((storeInfo['name'] as String?)?.trim().isNotEmpty == true ? storeInfo['name'] as String : 'Nama Toko', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold))),
+        pw.Center(child: pw.Text((storeInfo['name'] as String?)?.trim().isNotEmpty == true ? storeInfo['name'] as String : 'Nama Usaha', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold))),
         pw.Center(child: pw.Text('BUKTI PEMBAYARAN')),
         pw.SizedBox(height: 8),
         pw.Text('No: #${sale['id']}'),
