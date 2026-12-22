@@ -87,7 +87,7 @@ class _CajoAppState extends State<CajoApp> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: green, width: 1.5),
+              borderSide: BorderSide(color: green, width: 1.5),
             ),
           ),
           filledButtonTheme: FilledButtonThemeData(
@@ -2072,7 +2072,7 @@ class _PosHomeState extends State<PosHome> {
                 child: Padding(padding: const EdgeInsets.all(10), child: Row(children: [
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(line.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    Text(money.format(line.subtotal), style: const TextStyle(color: green, fontWeight: FontWeight.w700)),
+                    Text(money.format(line.subtotal), style: TextStyle(color: green, fontWeight: FontWeight.w700)),
                   ])),
                   IconButton(visualDensity: VisualDensity.compact, onPressed: () => changeQty(line, -1), icon: const Icon(Icons.remove_circle_outline)),
                   Text('${line.qty}', style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -2081,7 +2081,7 @@ class _PosHomeState extends State<PosHome> {
           Padding(padding: const EdgeInsets.all(16), child: Column(children: [
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               const Text('Total pembayaran'),
-              Text(money.format(total), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: green)),
+              Text(money.format(total), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: green)),
             ]),
             const SizedBox(height: 12),
             SizedBox(width: double.infinity, child: FilledButton.icon(
@@ -2156,7 +2156,7 @@ class _PosHomeState extends State<PosHome> {
                       Row(children: [
                         Container(padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(color: const Color(0xFFEAF4E9), borderRadius: BorderRadius.circular(10)),
-                          child: const Icon(Icons.inventory_2_outlined, color: green, size: 19)),
+                          child: Icon(Icons.inventory_2_outlined, color: green, size: 19)),
                         const Spacer(),
                         Icon(available ? Icons.add_circle_outline : Icons.block,
                           color: available ? green : Colors.redAccent, size: 19),
@@ -2166,7 +2166,7 @@ class _PosHomeState extends State<PosHome> {
                         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                       const SizedBox(height: 5),
                       Text(money.format(item['price'] as int),
-                        style: const TextStyle(color: green, fontWeight: FontWeight.w800, fontSize: 14)),
+                        style: TextStyle(color: green, fontWeight: FontWeight.w800, fontSize: 14)),
                       const SizedBox(height: 3),
                       Text(available ? 'Tersedia: $stock ${item['unit']}' : 'Stok habis',
                         style: TextStyle(fontSize: 11, color: available ? Colors.grey.shade600 : Colors.redAccent)),
@@ -2454,7 +2454,7 @@ class _PosHomeState extends State<PosHome> {
                   child: ListTile(
                     title: const Text('Jumlah Produk'),
                     subtitle: Text('${products.length} produk'),
-                    leading: const Icon(Icons.inventory_2_outlined, color: green),
+                    leading: Icon(Icons.inventory_2_outlined, color: green),
                   ),
                 ),
               ),
@@ -2464,7 +2464,7 @@ class _PosHomeState extends State<PosHome> {
                   child: ListTile(
                     title: const Text('Total Stok'),
                     subtitle: Text('$totalStock unit'),
-                    leading: const Icon(Icons.stacked_bar_chart, color: green),
+                    leading: Icon(Icons.stacked_bar_chart, color: green),
                   ),
                 ),
               ),
@@ -2982,7 +2982,7 @@ class _PosHomeState extends State<PosHome> {
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      const Icon(Icons.money, color: green),
+                      Icon(Icons.money, color: green),
                       const SizedBox(width: 10),
                       const Expanded(child: Text('Tunai / Cash')),
                       Text(
@@ -3031,7 +3031,7 @@ class _PosHomeState extends State<PosHome> {
                           sale['payment_method'] == 'QRIS' ? 'QRIS' : 'Tunai';
                       return ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.receipt_long, color: green),
+                        leading: Icon(Icons.receipt_long, color: green),
                         title: Text('Transaksi #${sale['id']} â€¢ $method'),
                         subtitle: Text(
                           date == null
@@ -3079,7 +3079,7 @@ class _PosHomeState extends State<PosHome> {
           return Card(child: Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: ListTile(
             leading: Container(width: 42, height: 42,
               decoration: BoxDecoration(color: const Color(0xFFEAF4E9), borderRadius: BorderRadius.circular(12)),
-              child: const Icon(Icons.inventory_2_outlined, color: green)),
+              child: Icon(Icons.inventory_2_outlined, color: green)),
             title: Text(item['name'] as String, style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Text('${item['category']} • ${money.format(item['price'] as int)}'),
             isThreeLine: false,
@@ -3784,7 +3784,7 @@ class _PosHomeState extends State<PosHome> {
       if (cashSession == null)
         Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Icon(Icons.lock_open, color: green, size: 36),
+            Icon(Icons.lock_open, color: green, size: 36),
             const SizedBox(height: 8),
             const Text('Kas Belum Dibuka', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 6),
