@@ -2961,70 +2961,57 @@ class _PosHomeState extends State<PosHome> {
   }
 
   Widget inventory() => RefreshIndicator(
-        onRefresh: refresh,
-        child: ListView(
-          padding: const EdgeInsets.all(12),
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(8),
-              child: Text(
-                'Persediaan produk siap jual',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            ...products.map((item) {
-              final stock = item['stock'] as int;
+    onRefresh: refresh,
+    child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
+      const Text('Inventori', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+      const SizedBox(height: 4),
+      const Text('Pantau ketersediaan item dan perbarui jumlah persediaan.', style: TextStyle(color: Colors.black54, fontSize: 12)),
+      const SizedBox(height: 16),
+      Row(children: [
+        Expanded(child: _inventoryMetric('Total item', '${products.length}', Icons.category_outlined)),
+        const SizedBox(width: 9),
+        Expanded(child: _inventoryMetric('Stok menipis', '${products.where((e) => (e['stock'] as int) <= 5).length}', Icons.warning_amber_rounded)),
+      ]),
+      const SizedBox(height: 18),
+      Row(children: [
+        const Expanded(child: Text('Daftar item', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+        TextButton.icon(onPressed: () => showProductForm(), icon: const Icon(Icons.add, size: 18), label: const Text('Tambah')),
+      ]),
+      if (products.isEmpty)
+        const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('Belum ada item. Tambahkan item pertama untuk memulai.')))
+      else
+        ...products.map((item) {
+          final stock = item['stock'] as int;
+          final low = stock <= 5;
+          return Card(child: Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: ListTile(
+            leading: Container(width: 42, height: 42,
+              decoration: BoxDecoration(color: const Color(0xFFEAF4E9), borderRadius: BorderRadius.circular(12)),
+              child: const Icon(Icons.inventory_2_outlined, color: green)),
+            title: Text(item['name'] as String, style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text('${item['category']} • ${money.format(item['price'] as int)}'),
+            isThreeLine: false,
+            trailing: SizedBox(width: 126, child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text('$stock ${item['unit']}', style: TextStyle(fontWeight: FontWeight.w800, color: low ? const Color(0xFFB7791F) : const Color(0xFF26352B))),
+              Text(low ? 'Perlu dicek' : 'Tersedia', style: TextStyle(fontSize: 10, color: low ? const Color(0xFFB7791F) : Colors.black45)),
+            ])),
+            onTap: () => showProductForm(product: item),
+          )));
+        }),
+      const SizedBox(height: 8),
+      const Text('Pilih item untuk mengubah detail. Gunakan tombol pada halaman detail untuk mencatat stok masuk atau keluar.', style: TextStyle(color: Colors.black54, fontSize: 11)),
+    ]),
+  );
 
-              return Card(
-                child: ListTile(
-                  title: Text(item['name'] as String),
-                  subtitle: Text(
-                    '${item['category']} â€¢ ${money.format(item['price'] as int)}',
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '$stock ${item['unit']}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-
-                      // Tombol kurangi stok
-                      IconButton(
-                        icon: const Icon(
-                          Icons.remove_circle,
-                          color: Colors.red,
-                        ),
-                        onPressed:
-                            stock > 0 ? () => showReduceStock(item) : null,
-                      ),
-
-                      // Tombol tambah stok
-                      IconButton(
-                        icon: const Icon(
-                          Icons.add_circle,
-                          color: green,
-                        ),
-                        onPressed: () => showAddStock(item),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }),
-            const SizedBox(height: 16),
-            const Text(
-              'Tekan tombol + untuk menambahkan stok produk.',
-              style: TextStyle(color: Colors.grey),
-            ),
-          ],
-        ),
-      );
+  Widget _inventoryMetric(String label, String value, IconData icon) => Card(
+    child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
+      Icon(icon, color: green, size: 22),
+      const SizedBox(width: 10),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+        Text(label, style: const TextStyle(fontSize: 11, color: Colors.black54)),
+      ])),
+    ])),
+  );
 
   Future<void> showAddStock(
     Map<String, Object?> product,
