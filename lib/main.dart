@@ -1814,10 +1814,10 @@ class _PosHomeState extends State<PosHome> {
   Widget storeInformationPage() => _settingsPage(
         icon: Icons.store,
         title: 'Informasi toko',
-        description: 'Isi identitas toko CAJO. Informasi ini disimpan di perangkat kasir.',
+        description: 'Lengkapi identitas usaha. Informasi ini disimpan di perangkat kasir.',
         children: [
           _StoreInformationForm(
-            initialName: (storeInfo['name'] as String?) ?? 'CAJO',
+            initialName: (storeInfo['name'] as String?) ?? 'Nama Usaha',
             initialAddress: (storeInfo['address'] as String?) ?? '',
             initialPhone: (storeInfo['phone'] as String?) ?? '',
             onSave: (name, address, phone) async {
@@ -1843,8 +1843,8 @@ class _PosHomeState extends State<PosHome> {
 
   Widget aboutPage() => _settingsPage(
         icon: Icons.info_outline,
-        title: 'Tentang CAJO',
-        description: 'Informasi aplikasi kasir CAJO POS.',
+        title: 'Tentang aplikasi',
+        description: 'Informasi aplikasi kasir dan pengelolaan usaha.',
         children: const [
           Card(
             child: ListTile(
@@ -1852,8 +1852,8 @@ class _PosHomeState extends State<PosHome> {
                 backgroundColor: green,
                 child: Icon(Icons.storefront, color: Colors.white),
               ),
-              title: Text('CAJO POS'),
-              subtitle: Text('Aplikasi kasir offline untuk pengelolaan penjualan, stok, transaksi, dan kas.'),
+              title: Text('POS Kasir'),
+              subtitle: Text('Aplikasi kasir offline untuk mengelola penjualan, produk, persediaan, transaksi, dan kas.'),
             ),
           ),
           ListTile(
@@ -3632,8 +3632,8 @@ class _PosHomeState extends State<PosHome> {
       final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
       final bytes = Uint8List.fromList(utf8.encode(jsonEncode(data)));
       final path = await FilePicker.platform.saveFile(
-        dialogTitle: 'Simpan Backup CAJO POS',
-        fileName: 'cajo_backup_$stamp.json',
+        dialogTitle: 'Simpan Backup Data Usaha',
+        fileName: 'pos_backup_$stamp.json',
         type: FileType.custom,
         allowedExtensions: ['json'],
         bytes: bytes,
