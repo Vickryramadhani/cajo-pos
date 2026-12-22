@@ -396,7 +396,7 @@ class CajoDatabase {
         category.trim().isEmpty ||
         unit.trim().isEmpty ||
         price <= 0) {
-      throw Exception('Data menu tidak valid');
+      throw Exception('Data produk tidak valid');
     }
 
     await db.update(
@@ -670,7 +670,7 @@ Future<void> deleteProduct(int id) async {
     final historyRows = tables['cash_session_history'] ?? <dynamic>[];
     final profileRows = tables['store_profile'] ?? <dynamic>[];
     if (profileRows is! List || profileRows.any((row) => row is! Map)) {
-      throw Exception('Data informasi toko tidak valid');
+      throw Exception('Profil usaha tidak valid');
     }
     if (historyRows is! List || historyRows.any((row) => row is! Map)) {
       throw Exception('Data riwayat sesi kas tidak valid');
@@ -1607,9 +1607,9 @@ class _PosHomeState extends State<PosHome> {
                   padding: EdgeInsets.fromLTRB(18, 2, 18, 7),
                   child: Text('PENGELOLAAN', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black54, letterSpacing: 0.8)),
                 ),
-                _drawerItem(Icons.settings_outlined, 'Pengaturan aplikasi', 'Identitas toko, tampilan, dan preferensi', 7),
+                _drawerItem(Icons.settings_outlined, 'Pengaturan aplikasi', 'Identitas usaha, tampilan, dan preferensi', 7),
                 _drawerItem(Icons.shield_outlined, 'Keamanan & data', 'Informasi perlindungan data aplikasi', 8),
-                _drawerItem(Icons.backup_outlined, 'Backup & pemulihan', 'Backup dan pulihkan data toko', 9),
+                _drawerItem(Icons.backup_outlined, 'Backup & pemulihan', 'Backup dan pulihkan data usaha', 9),
                 _drawerItem(Icons.assignment_outlined, 'Riwayat aktivitas', 'Catatan aktivitas yang tersedia', 10),
                 _drawerItem(Icons.store_outlined, 'Profil usaha', 'Identitas dan informasi kontak usaha', 11),
                 _drawerItem(Icons.info_outline, 'Tentang aplikasi', 'Versi dan informasi aplikasi', 12),
