@@ -1521,7 +1521,16 @@ class _PosHomeState extends State<PosHome> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PopScope<Object?>(
+        canPop: tab == 0,
+        onPopInvokedWithResult: (didPop, result) {
+          if (didPop || tab == 0) return;
+          setState(() {
+            tab = 0;
+            reportSection = -1;
+          });
+        },
+        child: Scaffold(
         appBar: AppBar(
           title: Text(
             (storeInfo['name'] as String? ?? '').trim().isEmpty
@@ -1670,6 +1679,7 @@ class _PosHomeState extends State<PosHome> {
               )
             : null,
 
+        ),
       );
 
 
