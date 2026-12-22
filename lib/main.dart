@@ -1563,12 +1563,6 @@ class _PosHomeState extends State<PosHome> {
                 : storeInfo['name'] as String,
           ),
           actions: [
-            if (tab == 0)
-              IconButton(
-                tooltip: 'Cari item',
-                onPressed: searchProducts,
-                icon: const Icon(Icons.search),
-              ),
             IconButton(onPressed: refresh, icon: const Icon(Icons.refresh)),
             Builder(
               builder: (context) => IconButton(
