@@ -589,6 +589,7 @@ Future<void> deleteProduct(int id) async {
     required String name,
     required String address,
     required String phone,
+    required String businessType,
   }) async {
     if (name.trim().isEmpty) throw Exception('Nama usaha wajib diisi');
     await db.insert(
@@ -598,6 +599,7 @@ Future<void> deleteProduct(int id) async {
         'name': name.trim(),
         'address': address.trim(),
         'phone': phone.trim(),
+        'business_type': businessType.trim().isEmpty ? 'Umum' : businessType.trim(),
         'updated_at': DateTime.now().toIso8601String(),
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
@@ -984,12 +986,14 @@ class _StoreInformationForm extends StatefulWidget {
     required this.initialName,
     required this.initialAddress,
     required this.initialPhone,
+    required this.initialBusinessType,
     required this.onSave,
   });
   final String initialName;
   final String initialAddress;
   final String initialPhone;
-  final Future<void> Function(String, String, String) onSave;
+  final String initialBusinessType;
+  final Future<void> Function(String, String, String, String) onSave;
 
   @override
   State<_StoreInformationForm> createState() => _StoreInformationFormState();
@@ -1000,6 +1004,17 @@ class _StoreInformationFormState extends State<_StoreInformationForm> {
   late final TextEditingController addressController;
   late final TextEditingController phoneController;
   bool saving = false;
+  String businessType = 'Umum';
+
+  static const businessTypes = [
+    'Umum',
+    'Retail',
+    'Makanan & Minuman',
+    'Jasa',
+    'Fashion',
+    'Elektronik',
+    'Lainnya',
+  ];
 
   @override
   void initState() {
@@ -1007,6 +1022,10 @@ class _StoreInformationFormState extends State<_StoreInformationForm> {
     nameController = TextEditingController(text: widget.initialName);
     addressController = TextEditingController(text: widget.initialAddress);
     phoneController = TextEditingController(text: widget.initialPhone);
+    businessType = widget.initialBusinessType.trim().isEmpty
+        ? 'Umum'
+        : widget.initialBusinessType;
+    if (!businessTypes.contains(businessType)) businessType = 'Lainnya';
   }
 
   @override
@@ -1042,6 +1061,23 @@ class _StoreInformationFormState extends State<_StoreInformationForm> {
                 keyboardType: TextInputType.phone,
                 decoration: const InputDecoration(labelText: 'Nomor telepon', border: OutlineInputBorder(), prefixIcon: Icon(Icons.phone_outlined)),
               ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: businessType,
+                decoration: const InputDecoration(
+                  labelText: 'Jenis usaha',
+                  prefixIcon: Icon(Icons.category_outlined),
+                ),
+                items: businessTypes
+                    .map((type) => DropdownMenuItem(
+                          value: type,
+                          child: Text(type),
+                        ))
+                    .toList(),
+                onChanged: (value) {
+                  if (value != null) setState(() => businessType = value);
+                },
+              ),
               const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
@@ -1049,7 +1085,12 @@ class _StoreInformationFormState extends State<_StoreInformationForm> {
                   onPressed: saving ? null : () async {
                     setState(() => saving = true);
                     try {
-                      await widget.onSave(nameController.text, addressController.text, phoneController.text);
+                      await widget.onSave(
+                        nameController.text,
+                        addressController.text,
+                        phoneController.text,
+                        businessType,
+                      );
                     } finally {
                       if (mounted) setState(() => saving = false);
                     }
@@ -1820,9 +1861,15 @@ class _PosHomeState extends State<PosHome> {
             initialName: (storeInfo['name'] as String?) ?? 'Nama Usaha',
             initialAddress: (storeInfo['address'] as String?) ?? '',
             initialPhone: (storeInfo['phone'] as String?) ?? '',
-            onSave: (name, address, phone) async {
+            initialBusinessType: (storeInfo['business_type'] as String?) ?? 'Umum',
+            onSave: (name, address, phone, businessType) async {
               try {
-                await widget.db.saveStoreProfile(name: name, address: address, phone: phone);
+                await widget.db.saveStoreProfile(
+                  name: name,
+                  address: address,
+                  phone: phone,
+                  businessType: businessType,
+                );
                 await refresh();
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
