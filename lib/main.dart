@@ -1531,7 +1531,7 @@ class _PosHomeState extends State<PosHome> {
           actions: [
             if (tab == 0)
               IconButton(
-                tooltip: 'Cari produk',
+                tooltip: 'Cari item',
                 onPressed: searchProducts,
                 icon: const Icon(Icons.search),
               ),
@@ -1553,7 +1553,7 @@ class _PosHomeState extends State<PosHome> {
                 Container(
                   padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
                   color: green.withValues(alpha: 0.10),
-                  child: const Row(
+                  child: Row(
                     children: [
                       CircleAvatar(
                         radius: 25,
