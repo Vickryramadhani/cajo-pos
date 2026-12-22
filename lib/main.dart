@@ -3227,58 +3227,31 @@ class _PosHomeState extends State<PosHome> {
   );
 
   Widget stockHistory() => RefreshIndicator(
-        onRefresh: refresh,
-        child: stockMovements.isEmpty
-            ? const Center(
-                child: Text('Belum ada riwayat perubahan stok'),
-              )
-            : ListView.builder(
-                padding: const EdgeInsets.all(12),
-                itemCount: stockMovements.length,
-                itemBuilder: (context, i) {
-                  final movement = stockMovements[i];
-
-                  final isIncoming = movement['movement_type'] == 'IN';
-
-                  final date = DateTime.tryParse(
-                    movement['created_at'] as String,
-                  );
-
-                  final qty = movement['qty'] as int;
-
-                  return Card(
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: isIncoming
-                            ? Colors.green.shade100
-                            : Colors.red.shade100,
-                        child: Icon(
-                          isIncoming
-                              ? Icons.arrow_downward
-                              : Icons.arrow_upward,
-                          color: isIncoming ? Colors.green : Colors.red,
-                        ),
-                      ),
-                      title: Text(
-                        movement['product_name'] as String,
-                      ),
-                      subtitle: Text(
-                        '${date == null ? '-' : DateFormat('dd/MM/yyyy HH:mm').format(date)}\n'
-                        '${movement['note'] ?? '-'}',
-                      ),
-                      isThreeLine: true,
-                      trailing: Text(
-                        '${isIncoming ? '+' : '-'}$qty',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: isIncoming ? Colors.green : Colors.red,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-      );
+    onRefresh: refresh,
+    child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
+      const Text('Pergerakan inventori', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+      const SizedBox(height: 4),
+      const Text('Catatan setiap penambahan dan pengurangan persediaan.', style: TextStyle(color: Colors.black54, fontSize: 12)),
+      const SizedBox(height: 14),
+      if (stockMovements.isEmpty)
+        const Padding(padding: EdgeInsets.all(28), child: Center(child: Text('Belum ada riwayat perubahan inventori.')))
+      else ...stockMovements.map((movement) {
+        final incoming = movement['movement_type'] == 'IN';
+        final date = DateTime.tryParse(movement['created_at'] as String);
+        final qty = movement['qty'] as int;
+        return Card(child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+          leading: Container(width: 42, height: 42,
+            decoration: BoxDecoration(color: incoming ? const Color(0xFFEAF4E9) : const Color(0xFFFFEEEE), borderRadius: BorderRadius.circular(12)),
+            child: Icon(incoming ? Icons.south_west : Icons.north_east, color: incoming ? green : Colors.redAccent)),
+          title: Text(movement['product_name'] as String, style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text('${date == null ? '-' : DateFormat('dd/MM/yyyy HH:mm').format(date)}\n${movement['note'] ?? '-'}', style: const TextStyle(fontSize: 11)),
+          isThreeLine: true,
+          trailing: Text('${incoming ? '+' : '-'}$qty', style: TextStyle(fontWeight: FontWeight.w800, color: incoming ? green : Colors.redAccent)),
+        ));
+      }),
+    ]),
+  );
 
   Future<void> showProductForm({Map<String, Object?>? product}) async {
     final isEdit = product != null;
