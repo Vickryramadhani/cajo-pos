@@ -113,7 +113,7 @@ class _CajoAppState extends State<CajoApp> {
           ),
           navigationBarTheme: NavigationBarThemeData(
             backgroundColor: Colors.white,
-            indicatorColor: const Color(0xFFEEF1EF),
+            indicatorColor: green.withValues(alpha: 0.12),
             elevation: 0,
             labelTextStyle: WidgetStateProperty.resolveWith((states) =>
               TextStyle(
@@ -2171,7 +2171,7 @@ class _PosHomeState extends State<PosHome> {
                     crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
                         Container(padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(color: const Color(0xFFEAF4E9), borderRadius: BorderRadius.circular(10)),
+                          decoration: BoxDecoration(color: green.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
                           child: Icon(Icons.inventory_2_outlined, color: green, size: 19)),
                         const Spacer(),
                         Icon(available ? Icons.add_circle_outline : Icons.block,
@@ -2424,7 +2424,7 @@ class _PosHomeState extends State<PosHome> {
         child: ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
           leading: CircleAvatar(
-            backgroundColor: const Color(0xFFE6F3E3),
+            backgroundColor: green.withValues(alpha: 0.12),
             child: Icon(icon, color: green),
           ),
           title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -2937,7 +2937,7 @@ class _PosHomeState extends State<PosHome> {
                       return ListTile(
                         contentPadding: EdgeInsets.zero,
                         leading: CircleAvatar(
-                          backgroundColor: const Color(0xFFE6F3E3),
+                          backgroundColor: green.withValues(alpha: 0.12),
                           child: Text('${entry.key + 1}'),
                         ),
                         title: Text(item['name'] as String),
@@ -3094,7 +3094,7 @@ class _PosHomeState extends State<PosHome> {
           final low = stock <= 5;
           return Card(child: Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: ListTile(
             leading: Container(width: 42, height: 42,
-              decoration: BoxDecoration(color: const Color(0xFFEAF4E9), borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(color: green.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
               child: Icon(Icons.inventory_2_outlined, color: green)),
             title: Text(item['name'] as String, style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Text('${item['category']} • ${money.format(item['price'] as int)}'),
@@ -3895,7 +3895,7 @@ class _PosHomeState extends State<PosHome> {
           final note = item['note'] as String? ?? '';
           return Card(elevation: 0, child: ListTile(
             leading: CircleAvatar(
-              backgroundColor: incoming ? Colors.green.shade100 : Colors.red.shade100,
+              backgroundColor: incoming ? green.withValues(alpha: 0.14) : Colors.red.shade100,
               child: Icon(incoming ? Icons.south_west : Icons.north_east,
                 color: incoming ? Colors.green : Colors.red)),
             title: Text('${incoming ? 'Cash In' : 'Cash Out'} â€¢ ${item['category']}'),
